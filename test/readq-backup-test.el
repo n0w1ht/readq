@@ -267,6 +267,24 @@
                                          "SumatraPDF" (readq--doctor-checks)))
                           '(fail)))))))))
 
+(ert-deftest readq-bktest-doctor-evince ()
+  (readq-test--with-db
+    (readq-bktest--quiet-doctor
+     ;; Not checked unless a book is read in Evince.
+     (let ((readq-default-pdf-viewer 'emacs))
+       (should-not (readq-bktest--check "Evince" (readq--doctor-checks))))
+     (let ((readq-default-pdf-viewer 'evince)
+           (readq-evince-program (expand-file-name "no-such-evince" readq-test--dir)))
+       (should (assq 'fail (readq-bktest--check "Evince" (readq--doctor-checks))))
+       ;; pdf-tools is not needed then.
+       (should-not (assq 'fail (readq-bktest--check "pdf-tools" (readq--doctor-checks)))))
+     (when (and (executable-find "evince") (executable-find "gio")
+                (featurep 'dbusbind))
+       (let ((readq-default-pdf-viewer 'evince)
+             (readq-evince-program "evince"))
+         (should (cl-every (lambda (c) (eq (car c) 'ok))
+                           (readq-bktest--check "Evince" (readq--doctor-checks)))))))))
+
 (ert-deftest readq-bktest-doctor-mpv ()
   (readq-test--with-db
     (readq-bktest--quiet-doctor

@@ -45,6 +45,7 @@
 (declare-function readq--leave-section "readq-sections")
 (declare-function readq--open-external "readq-sumatra")
 (declare-function readq--viewer "readq-sumatra")
+(declare-function readq--external-viewer-p "readq-sumatra")
 (declare-function readq-delete-extract "readq-extract-tools")
 (declare-function readq--sync-extracts-of "readq-extract")
 (declare-function readq--sections-of "readq-sections")
@@ -90,7 +91,8 @@ The reading position is not saved then, so looking up an extract does
 not move your bookmark.  `readq-open' goes back to the bookmark.")
 
 (defvar readq--external-session nil
-  "Plist (:id :start :process :file) of the book read in SumatraPDF, or nil.")
+  "Plist (:id :start :process :file :viewer) of the book read outside Emacs.
+In SumatraPDF or Evince; nil if none.")
 (defvar-local readq--review-id nil
   "Id of the extract being reviewed in this buffer.")
 (defvar readq-review-mode)
@@ -941,7 +943,7 @@ Return non-nil when something was opened."
       (if (y-or-n-p (format "%s not found.  Relocate it? " (readq--get book :file)))
           (readq-relocate book (read-file-name "New location: " nil nil t))
         (user-error "Missing file: %s" (readq--get book :file))))
-    (if (eq (readq--viewer book) 'sumatra)
+    (if (readq--external-viewer-p book)
         (readq--open-external book)
       (let* ((file (readq--get book :file))
              (existing (readq--book-buffer book))

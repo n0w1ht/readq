@@ -59,8 +59,8 @@
 ;; priority and schedule.
 ;; Highlights saved into PDFs by other viewers, such as SumatraPDF, are
 ;; imported as extracts too (`C-c r i'; automatic when a PDF changes).
-;; A PDF can be set to open in SumatraPDF with `C-c r v'; readq follows
-;; your page there.
+;; A PDF can be set to open in SumatraPDF or Evince with `C-c r v';
+;; readq follows your page there.
 ;;
 ;; Audio and video: add files like books, or online videos (YouTube) with
 ;; `C-c r u'.  They play in mpv, which readq starts; your position is
@@ -165,6 +165,7 @@
 (defvar readq-doctor-functions
   '(readq--doctor-database readq--doctor-files readq--doctor-pdf
                            readq--doctor-epub readq--doctor-comics readq--doctor-sumatra
+                           readq--doctor-evince
                            readq--doctor-media readq--doctor-search readq--doctor-clipboard
                            readq--doctor-cards readq--doctor-icons)
   "Functions that each check one part of readq's setup.
@@ -198,6 +199,11 @@ FMT and ARGS, as for `format', say what was found."
       (readq--doctor-uses (lambda (b)
                             (and (eq (readq--get b :format) 'pdf)
                                  (memq (readq--get b :viewer) '(sumatra okular)))))))
+
+(defun readq--doctor-evince-used-p ()
+  "Non-nil if a PDF or comic of the queue being checked is read in Evince."
+  (or (eq readq-default-pdf-viewer 'evince)
+      (readq--doctor-uses (lambda (b) (eq (readq--get b :viewer) 'evince)))))
 
 (defun readq--doctor-database ()
   "Check the queue file and its backups."
@@ -264,7 +270,8 @@ FMT and ARGS, as for `format', say what was found."
   "Check pdf-tools."
   (let ((windows (readq--doctor-windows-p))
         (pdfs (readq--doctor-reads-p 'pdf))
-        (sumatra-used (readq--doctor-sumatra-used-p)))
+        (sumatra-used (or (readq--doctor-sumatra-used-p)
+                          (readq--doctor-evince-used-p))))
     (cond ((not (locate-library "pdf-tools"))
            (readq--doctor-add (if (and pdfs (not sumatra-used)) 'fail 'info) "pdf-tools"
                               "not installed; needed to read PDFs in Emacs and import highlights"))
@@ -334,6 +341,17 @@ FMT and ARGS, as for `format', say what was found."
               (readq--doctor-add 'fail "SumatraPDF" "\"Remember opened files\" is off in SumatraPDF's settings, so it doesn't save your page; turn it on in Settings > Options"))
              (t (readq--doctor-add 'ok "SumatraPDF" "settings %s" (abbreviate-file-name settings))))))))))
 
+
+(defun readq--doctor-evince ()
+  "Check Evince, when a book is read in it."
+  (when (readq--doctor-evince-used-p)
+    (if-let* ((prog (executable-find readq-evince-program)))
+        (readq--doctor-add 'ok "Evince" "%s" (abbreviate-file-name prog))
+      (readq--doctor-add 'fail "Evince" "not found; install it or set `readq-evince-program'"))
+    (unless (executable-find "gio")
+      (readq--doctor-add 'fail "Evince" "gio not found; readq reads your page in Evince with it"))
+    (unless (and (featurep 'dbusbind) (require 'dbus nil t))
+      (readq--doctor-add 'warn "Evince" "Emacs has no D-Bus, so readq cannot tell when you close a PDF in Evince; finish with `readq-next'"))))
 (defun readq--doctor-media ()
   "Check mpv and yt-dlp."
   (let ((media (readq--doctor-reads-p 'media))

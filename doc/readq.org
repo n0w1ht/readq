@@ -56,7 +56,7 @@ Everything else is optional.  Install only what you read with:
 | EPUBs                    | nov.el                                         |
 | Audio, video, YouTube    | mpv, and yt-dlp for online videos              |
 | Comics                   | 7-Zip, unar, or unzip for CBZ only             |
-| PDFs outside Emacs       | SumatraPDF (Windows)                           |
+| PDFs outside Emacs       | SumatraPDF (Windows), or Evince (Linux)        |
 | Fast extract search      | consult and ripgrep                            |
 | Flashcards               | org-srs, or Anki with the AnkiConnect add-on   |
 | Reading aloud            | kokoro.el                                      |
@@ -231,11 +231,11 @@ time by book and tag (~w~, ~m~, ~y~ for week, month, year).
 
 | File                           | Read in                         | Your place is   |
 |--------------------------------+---------------------------------+-----------------|
-| PDF                            | pdf-tools, pdf-canvas, doc-view, or SumatraPDF | the page |
+| PDF                            | pdf-tools, pdf-canvas, doc-view, SumatraPDF or Evince | the page |
 | EPUB                           | nov.el                          | the spot in the chapter |
 | Org, Markdown, text            | any mode                        | the spot, found again by its words |
 | HTML                           | eww                             | the spot        |
-| Comics (CBZ, CBR, CB7)         | readq's viewer, or SumatraPDF   | the page        |
+| Comics (CBZ, CBR, CB7)         | readq's viewer, SumatraPDF or Evince | the page   |
 | Audio and video                | mpv                             | the time        |
 | YouTube and other sites        | mpv with yt-dlp (~C-c r u~ to add) | the time     |
 
@@ -252,7 +252,7 @@ A chapter keeps its own place; reading it doesn't move the book's
 bookmark.  For a PDF without bookmarks, =M-x readq-add-section= adds a
 chapter by its page numbers.
 
-** PDFs in SumatraPDF
+** PDFs in SumatraPDF or Evince
 #+vindex: readq-default-pdf-viewer
 #+findex: readq-set-viewer
 
@@ -261,6 +261,14 @@ On Windows you can read a PDF or comic in SumatraPDF instead of Emacs:
 sets it for all.  readq opens SumatraPDF at your page, and learns the
 new page when you *close the document*.  Highlights you save into the
 PDF there become extracts (see [[*Highlights from other PDF viewers]]).
+
+On Linux, Evince (GNOME's Document Viewer) works the same way: choose
+=evince= with ~C-c r v~, or set =readq-default-pdf-viewer= to =evince=.
+Evince saves your page as you turn pages, so ~C-c r n~ takes it even
+while the PDF is still open there; closing the PDF in Evince ends the
+session by itself.  readq reads the page with =gio=, and learns that
+you closed the PDF over D-Bus.  A PDF in =/tmp= has no saved page, so
+readq asks you for it.
 
 ** Lectures and videos
 #+findex: readq-add-book
@@ -560,7 +568,7 @@ documentation.  The ones people change most:
 | =readq-book-max-interval=      | 7               | days between sessions of a priority-100 book |
 | =readq-extracts-directory=     | =~/notes/=      | where extracts are stored                  |
 | =readq-silos=                  | nil             | other folders a book's extracts can go to  |
-| =readq-default-pdf-viewer=     | =emacs=         | =sumatra= to read PDFs in SumatraPDF       |
+| =readq-default-pdf-viewer=     | =emacs=         | =sumatra= or =evince= to read PDFs outside Emacs |
 | =readq-flashcard-backend=      | =ask=           | =anki= or =org-srs=                        |
 | =readq-extract-add-highlight=  | t               | highlight extracts in the PDF              |
 | =readq-dashboard-columns=      |                 | which columns the dashboard shows          |
@@ -593,6 +601,9 @@ Start with ~C-c r ?~.  It finds most problems and says what to do.
 - *SumatraPDF doesn't save my page.*  readq learns it when you close
   the document in SumatraPDF.  Keep its option /Remember opened files/
   on.
+- *Evince doesn't save my page.*  readq reads it from the file's
+  metadata with =gio info=.  Files on a USB stick or in =/tmp= may keep
+  none; readq then asks you for the page.
 - *mpv doesn't start.*  Check that =mpv= runs in a terminal, or set
   =readq-mpv-program=.  For YouTube, update yt-dlp.
 - *Anki export fails.*  Open Anki first, with AnkiConnect installed.
@@ -687,7 +698,7 @@ All of ~C-c r~:
 | ~L~ | =readq-workload=             | budget and load                       |
 | ~T~ | =readq-add-sections=         | choose chapters                       |
 | ~M~ | =readq-set-media-toc=        | chapters of a recording               |
-| ~v~ | =readq-set-viewer=           | Emacs or SumatraPDF                   |
+| ~v~ | =readq-set-viewer=           | Emacs, SumatraPDF or Evince           |
 | ~e~ | =readq-extract=              | extract the selection                 |
 | ~P~ | =readq-extract-figure=       | figure extract                        |
 | ~y~ | =readq-extract-figure-from-clipboard= | figure from the clipboard    |

@@ -1,4 +1,4 @@
-;;; readq-sumatra.el --- Reading PDFs in SumatraPDF -*- lexical-binding: t; -*-
+;;; readq-sumatra.el --- Reading PDFs in SumatraPDF or Evince -*- lexical-binding: t; -*-
 
 ;; Copyright (C) 2026 Hormoz Zamanpour Siahkal
 
@@ -27,19 +27,26 @@
 (require 'readq-book)
 
 (declare-function readq--section-progress "readq-sections")
+(declare-function dbus-call-method "dbus")
 
-;;;; External viewer (SumatraPDF)
+;;;; External viewers (SumatraPDF, Evince)
 
-;; A PDF can be read in SumatraPDF instead of Emacs.  readq starts
-;; SumatraPDF at your page and reads the page back from SumatraPDF's own
-;; settings file, where it remembers the last page of every document.
-;; SumatraPDF writes that file when you close a document or quit, so
-;; closing the PDF there ends the session by itself: readq saves the page
-;; and reschedules the book.  `readq-next' does the same while it is
-;; still open, once SumatraPDF has saved the page.
+;; A PDF can be read in SumatraPDF or Evince (Document Viewer) instead
+;; of Emacs.  readq starts the viewer at your page and reads the page
+;; back from where the viewer remembers it.  SumatraPDF keeps the last
+;; page of every document in its settings file, which it writes when
+;; you close a document or quit.  Evince keeps it in the file's GVFS
+;; metadata and saves it as you turn pages.  Closing the document in
+;; the viewer ends the session by itself: readq saves the page and
+;; reschedules the book.  `readq-next' does the same while it is still
+;; open, as soon as readq knows the page.
+
+(defconst readq--external-viewers '(sumatra evince)
+  "The viewers that read a book outside Emacs.")
 
 (defun readq--viewer (book)
-  "Return the viewer used for BOOK (or its section): `emacs' or `sumatra'."
+  "Return the viewer used for BOOK (or its section).
+That is `emacs', `sumatra' or `evince'."
   (let* ((book (readq--item-book book))
          (format (and book (readq--get book :format))))
     (if (readq--page-format-p format)
@@ -51,18 +58,32 @@
           (if (eq viewer 'okular) 'sumatra viewer))
       'emacs)))
 
+(defun readq--external-viewer-p (book)
+  "Non-nil if BOOK (or its section) is read outside Emacs."
+  (memq (readq--viewer book) readq--external-viewers))
+
+(defun readq--viewer-name (viewer)
+  "Return the name of VIEWER for messages."
+  (pcase viewer
+    ('sumatra "SumatraPDF")
+    ('evince "Document Viewer")
+    (_ "Emacs")))
+
 (defun readq-set-viewer (book viewer)
-  "Choose the VIEWER (`emacs' or `sumatra') used to read BOOK, a PDF or comic."
+  "Choose the VIEWER used to read BOOK, a PDF or comic.
+VIEWER is `emacs', `sumatra' (SumatraPDF) or `evince' (Document Viewer)."
   (interactive
    (let ((b (readq--item-book (readq--target-book "Set viewer of: "))))
      (unless (readq--page-format-p (readq--get b :format))
        (user-error "Only PDFs and comics can be read in an external viewer"))
-     (list b (intern (completing-read "Read it in: " '("emacs" "sumatra")
+     (list b (intern (completing-read "Read it in: " '("emacs" "sumatra" "evince")
                                       nil t nil nil
                                       (symbol-name (readq--viewer b)))))))
   (readq--put book :viewer viewer)
   (readq--changed book "\"%s\" will open in %s" (readq--get book :title)
-                  (if (eq viewer 'sumatra) "SumatraPDF" "Emacs")))
+                  (readq--viewer-name viewer)))
+
+;;;;; SumatraPDF
 
 (defun readq--sumatra-program ()
   "Return the SumatraPDF executable to run."
@@ -159,76 +180,158 @@ With SINCE (a `float-time'), only if SumatraPDF saved its settings since."
   (apply #'call-process (readq--sumatra-program) nil 0 nil
          "-reuse-instance" (readq--sumatra-args file page)))
 
+;;;;; Evince
+
+(defun readq--evince-program ()
+  "Return the Evince executable to run."
+  (or (executable-find readq-evince-program)
+      (user-error "Cannot find Evince; install it or set `readq-evince-program'")))
+
+(defun readq--evince-args (file page)
+  "Return Evince's arguments to open FILE at PAGE."
+  (append (and page (list (format "--page-index=%d" page)))
+          (list (expand-file-name file))))
+
+(defun readq--evince-launch (file &optional page)
+  "Show FILE in Evince at PAGE, in its window if it is open already."
+  (apply #'call-process (readq--evince-program) nil 0 nil
+         (readq--evince-args file page)))
+
+(defun readq--evince-info (file)
+  "Return (URI . PAGE) for FILE, or nil if gio cannot tell.
+PAGE is the page Evince remembers, counting from 1, or nil.  Evince
+keeps it in the file's GVFS metadata, counting from 0, and saves it as
+you turn pages."
+  (with-temp-buffer
+    (when (eq 0 (ignore-errors
+                  (call-process "gio" nil t nil "info"
+                                "-a" "metadata::evince::page"
+                                (expand-file-name file))))
+      (goto-char (point-min))
+      (when (re-search-forward "^uri: \\(.+\\)$" nil t)
+        (cons (match-string 1)
+              (and (re-search-forward "metadata::evince::page: \\([0-9]+\\)" nil t)
+                   (1+ (string-to-number (match-string 1)))))))))
+
+(defun readq--evince-page (file)
+  "Return the page of FILE that Evince remembers, or nil."
+  (cdr (readq--evince-info file)))
+
+(defun readq--evince-open-p (file)
+  "Non-nil if FILE is open in an Evince window.
+Evince's daemon is asked over D-Bus.  If it cannot be asked, the file
+counts as open, so the session goes on until `readq-next'."
+  (let ((uri (car (readq--evince-info file))))
+    (or (not uri)
+        (not (require 'dbus nil t))
+        (condition-case nil
+            (not (string-empty-p
+                  (dbus-call-method :session "org.gnome.evince.Daemon"
+                                    "/org/gnome/evince/Daemon"
+                                    "org.gnome.evince.Daemon" "FindDocument"
+                                    uri nil)))
+          (error t)))))
+
+;;;;; A session in an external viewer
+
 (defvar readq--sumatra-timer nil
-  "Timer that watches SumatraPDF's settings during a session.")
+  "Timer that watches the external viewer during a session.")
+
+(defun readq--session-viewer (session)
+  "Return the viewer of the external SESSION: `sumatra' or `evince'."
+  (or (plist-get session :viewer) 'sumatra))
+
+(defun readq--external-launch (book file &optional page)
+  "Show FILE of BOOK at PAGE in BOOK's external viewer."
+  (if (eq (readq--viewer book) 'evince)
+      (readq--evince-launch file page)
+    (readq--sumatra-launch file page)))
+
+(defun readq--external-page (session)
+  "Return the page the viewer of SESSION remembers, or nil.
+For SumatraPDF, only once it saved it since the session started."
+  (when-let* ((file (plist-get session :file)))
+    (if (eq (readq--session-viewer session) 'evince)
+        (readq--evince-page file)
+      (readq--sumatra-page file (plist-get session :start)))))
+
+(defun readq--external-closed-p (session)
+  "Non-nil if the document of SESSION was closed and its page is known."
+  (and (not (process-live-p (plist-get session :process)))
+       (or (not (eq (readq--session-viewer session) 'evince))
+           (not (readq--evince-open-p (plist-get session :file))))
+       (readq--external-page session)))
 
 (defun readq--open-external (book)
-  "Open BOOK in SumatraPDF at its saved page and start an external session.
-SumatraPDF runs in a window of its own; closing it, or closing the
-document in it, ends the session."
+  "Open BOOK in its external viewer at its saved page and start a session.
+The viewer, SumatraPDF or Evince, runs in a window of its own; closing
+it, or closing the document in it, ends the session."
   (when (and readq--external-session
              (not (equal (plist-get readq--external-session :id)
                          (readq--get book :id))))
     (readq--finish-external-session))
   (let* ((page (or (readq--get book :page) (readq--get book :start) 1))
          (file (readq--get book :file))
-         (proc (make-process :name "readq-sumatra"
-                             :command (cons (readq--sumatra-program)
-                                            (readq--sumatra-args file page))
+         (viewer (readq--viewer book))
+         (proc (make-process :name (format "readq-%s" viewer)
+                             :command (if (eq viewer 'evince)
+                                          (cons (readq--evince-program)
+                                                (readq--evince-args file page))
+                                        (cons (readq--sumatra-program)
+                                              (readq--sumatra-args file page)))
                              :connection-type 'pipe
                              :noquery t
                              :sentinel #'readq--sumatra-sentinel)))
     (when readq--sumatra-timer (cancel-timer readq--sumatra-timer))
     (setq readq--external-session (list :id (readq--get book :id) :start (float-time)
-                                        :process proc :file file)
+                                        :process proc :file file :viewer viewer)
           readq--sumatra-timer (run-with-timer readq-sumatra-poll-interval
                                                readq-sumatra-poll-interval
                                                #'readq--sumatra-poll))
-    (message "Reading \"%s\" in SumatraPDF from page %d.  Close it there when you are done."
-             (readq--get book :title) page))
+    (message "Reading \"%s\" in %s from page %d.  Close it there when you are done."
+             (readq--get book :title) (readq--viewer-name viewer) page))
   t)
 
 (defun readq--sumatra-poll ()
-  "End the SumatraPDF session if SumatraPDF saved the page after closing it.
-This catches a document closed in a SumatraPDF window that readq did not
-start, as when SumatraPDF hands documents to a window already open."
+  "End the external session if the document was closed in the viewer.
+This catches a document closed in a window that readq did not start,
+as when SumatraPDF or Evince hands documents to a window already open."
   (let ((session readq--external-session))
     (if (not session)
         (when readq--sumatra-timer
           (cancel-timer readq--sumatra-timer)
           (setq readq--sumatra-timer nil))
-      (when (and (not (process-live-p (plist-get session :process)))
-                 (readq--sumatra-page (plist-get session :file) (plist-get session :start)))
+      (when (readq--external-closed-p session)
         (readq--finish-external-session t)))))
 
 (defun readq--sumatra-sentinel (proc _event)
-  "End the session when the SumatraPDF PROC readq started closes."
+  "End the session when the viewer PROC readq started closes."
   (let ((session readq--external-session))
     (when (and session (eq (plist-get session :process) proc)
                (not (process-live-p proc)))
-      ;; With SumatraPDF's ReuseInstance, the document went to a window
-      ;; already open and this process ends at once; the timer then
-      ;; waits for SumatraPDF to save the page.
-      (when (readq--sumatra-page (plist-get session :file) (plist-get session :start))
+      ;; When the document went to a window already open, this process
+      ;; ends at once; the timer then waits for that window.
+      (when (readq--external-closed-p session)
         (readq--finish-external-session t)))))
 
 (defun readq--finish-external-session (&optional auto)
-  "Save the page reached in SumatraPDF and reschedule the book.
-The page is read from SumatraPDF's settings.  When SumatraPDF has not
-saved it yet, ask you to close the document there, or for the page.
-With AUTO (SumatraPDF was closed), never ask: if the page is not known,
-keep the session.  Return the book, or nil."
+  "Save the page reached in the external viewer and reschedule the book.
+The page is read from where the viewer remembers it.  When SumatraPDF
+has not saved it yet, ask you to close the document there; when the
+page is still not known, ask you for it.  With AUTO (the viewer was
+closed), never ask: if the page is not known, keep the session.
+Return the book, or nil."
   (let* ((session readq--external-session)
          (book (readq--book-by-id (plist-get session :id)))
-         (file (plist-get session :file))
          (start (plist-get session :start))
-         (page (and file (readq--sumatra-page file start))))
+         (page (readq--external-page session)))
     (when (and book (not page) (not auto)
+               (eq (readq--session-viewer session) 'sumatra)
                (process-live-p (plist-get session :process))
                (y-or-n-p (format "SumatraPDF saves your page when you close \"%s\" there.  \
 Closed it? " (readq--get book :title))))
       (let ((deadline (+ (float-time) 3)))
-        (while (and (not (setq page (readq--sumatra-page file start)))
+        (while (and (not (setq page (readq--external-page session)))
                     (< (float-time) deadline))
           (accept-process-output nil 0.2))))
     (when (or page (not auto) (not book))
@@ -271,7 +374,7 @@ Closed it? " (readq--get book :title))))
                           "")))
           book)))))
 
-;; How a session in SumatraPDF is finished.
+;; How a session in SumatraPDF or Evince is finished.
 (readq--add-finisher 20 (lambda () readq--external-session)
                      #'readq--finish-external-session)
 

@@ -62,7 +62,7 @@ Books
 
 * What readq can read::
 * One chapter at a time::
-* PDFs in SumatraPDF::
+* PDFs in SumatraPDF or Evince::
 * Lectures and videos::
 * Listening with Kokoro::
 
@@ -128,7 +128,7 @@ PDFs                    pdf-tools (or pdf-canvas, or use ‘doc-view’)
 EPUBs                   nov.el
 Audio, video, YouTube   mpv, and yt-dlp for online videos
 Comics                  7-Zip, unar, or unzip for CBZ only
-PDFs outside Emacs      SumatraPDF (Windows)
+PDFs outside Emacs      SumatraPDF (Windows), or Evince (Linux)
 Fast extract search     consult and ripgrep
 Flashcards              org-srs, or Anki with the AnkiConnect add-on
 Reading aloud           kokoro.el
@@ -316,7 +316,7 @@ File: readq.info,  Node: Books,  Next: Extracts,  Prev: Reading every day,  Up: 
 
 * What readq can read::
 * One chapter at a time::
-* PDFs in SumatraPDF::
+* PDFs in SumatraPDF or Evince::
 * Lectures and videos::
 * Listening with Kokoro::
 
@@ -326,18 +326,18 @@ File: readq.info,  Node: What readq can read,  Next: One chapter at a time,  Up:
 3.1 What readq can read
 =======================
 
-File                      Read in                                          Your place is
-----------------------------------------------------------------------------------------------------------------
-PDF                       pdf-tools, pdf-canvas, doc-view, or SumatraPDF   the page
-EPUB                      nov.el                                           the spot in the chapter
-Org, Markdown, text       any mode                                         the spot, found again by its words
-HTML                      eww                                              the spot
-Comics (CBZ, CBR, CB7)    readq's viewer, or SumatraPDF                    the page
-Audio and video           mpv                                              the time
-YouTube and other sites   mpv with yt-dlp (‘C-c r u’ to add)               the time
+File                      Read in                                                 Your place is
+-----------------------------------------------------------------------------------------------------------------------
+PDF                       pdf-tools, pdf-canvas, doc-view, SumatraPDF or Evince   the page
+EPUB                      nov.el                                                  the spot in the chapter
+Org, Markdown, text       any mode                                                the spot, found again by its words
+HTML                      eww                                                     the spot
+Comics (CBZ, CBR, CB7)    readq's viewer, SumatraPDF or Evince                    the page
+Audio and video           mpv                                                     the time
+YouTube and other sites   mpv with yt-dlp (‘C-c r u’ to add)                      the time
 
 
-File: readq.info,  Node: One chapter at a time,  Next: PDFs in SumatraPDF,  Prev: What readq can read,  Up: Books
+File: readq.info,  Node: One chapter at a time,  Next: PDFs in SumatraPDF or Evince,  Prev: What readq can read,  Up: Books
 
 3.2 One chapter at a time
 =========================
@@ -353,10 +353,10 @@ bookmark.  For a PDF without bookmarks, ‘M-x readq-add-section’ adds a
 chapter by its page numbers.
 
 
-File: readq.info,  Node: PDFs in SumatraPDF,  Next: Lectures and videos,  Prev: One chapter at a time,  Up: Books
+File: readq.info,  Node: PDFs in SumatraPDF or Evince,  Next: Lectures and videos,  Prev: One chapter at a time,  Up: Books
 
-3.3 PDFs in SumatraPDF
-======================
+3.3 PDFs in SumatraPDF or Evince
+================================
 
 On Windows you can read a PDF or comic in SumatraPDF instead of Emacs:
 ‘C-c r v’ switches the item at point, and ‘readq-default-pdf-viewer’
@@ -365,8 +365,16 @@ new page when you *close the document*.  Highlights you save into the
 PDF there become extracts (see *note Highlights from other PDF
 viewers::).
 
+   On Linux, Evince (GNOME's Document Viewer) works the same way: choose
+‘evince’ with ‘C-c r v’, or set ‘readq-default-pdf-viewer’ to ‘evince’.
+Evince saves your page as you turn pages, so ‘C-c r n’ takes it even
+while the PDF is still open there; closing the PDF in Evince ends the
+session by itself.  readq reads the page with ‘gio’, and learns that you
+closed the PDF over D-Bus.  A PDF in ‘/tmp’ has no saved page, so readq
+asks you for it.
+
 
-File: readq.info,  Node: Lectures and videos,  Next: Listening with Kokoro,  Prev: PDFs in SumatraPDF,  Up: Books
+File: readq.info,  Node: Lectures and videos,  Next: Listening with Kokoro,  Prev: PDFs in SumatraPDF or Evince,  Up: Books
 
 3.4 Lectures and videos
 =======================
@@ -697,13 +705,13 @@ File: readq.info,  Node: Customizing,  Next: When something goes wrong,  Prev: Y
 documentation.  The ones people change most:
 
 Option                          Default      What it sets
---------------------------------------------------------------------------------------------
+------------------------------------------------------------------------------------------------
 ‘readq-daily-minutes’           90           the daily budget; nil for none
 ‘readq-default-priority’        50           the priority offered when adding
 ‘readq-book-max-interval’       7            days between sessions of a priority-100 book
 ‘readq-extracts-directory’      ‘~/notes/’   where extracts are stored
 ‘readq-silos’                   nil          other folders a book's extracts can go to
-‘readq-default-pdf-viewer’      ‘emacs’      ‘sumatra’ to read PDFs in SumatraPDF
+‘readq-default-pdf-viewer’      ‘emacs’      ‘sumatra’ or ‘evince’ to read PDFs outside Emacs
 ‘readq-flashcard-backend’       ‘ask’        ‘anki’ or ‘org-srs’
 ‘readq-extract-add-highlight’   t            highlight extracts in the PDF
 ‘readq-dashboard-columns’                    which columns the dashboard shows
@@ -736,6 +744,9 @@ Start with ‘C-c r ?’.  It finds most problems and says what to do.
    • *SumatraPDF doesn't save my page.*  readq learns it when you close
      the document in SumatraPDF.  Keep its option _Remember opened
      files_ on.
+   • *Evince doesn't save my page.*  readq reads it from the file's
+     metadata with ‘gio info’.  Files on a USB stick or in ‘/tmp’ may
+     keep none; readq then asks you for the page.
    • *mpv doesn't start.*  Check that ‘mpv’ runs in a terminal, or set
      ‘readq-mpv-program’.  For YouTube, update yt-dlp.
    • *Anki export fails.*  Open Anki first, with AnkiConnect installed.
@@ -785,7 +796,7 @@ Key       Command                                 What it does
 ‘L’       ‘readq-workload’                        budget and load
 ‘T’       ‘readq-add-sections’                    choose chapters
 ‘M’       ‘readq-set-media-toc’                   chapters of a recording
-‘v’       ‘readq-set-viewer’                      Emacs or SumatraPDF
+‘v’       ‘readq-set-viewer’                      Emacs, SumatraPDF or Evince
 ‘e’       ‘readq-extract’                         extract the selection
 ‘P’       ‘readq-extract-figure’                  figure extract
 ‘y’       ‘readq-extract-figure-from-clipboard’   figure from the clipboard
@@ -945,7 +956,8 @@ Command index
 * readq-set-silo <1>:                    Keys.                  (line 6)
 * readq-set-tags:                        Deadlines and exams.   (line 6)
 * readq-set-tags <1>:                    Keys.                  (line 6)
-* readq-set-viewer:                      PDFs in SumatraPDF.    (line 6)
+* readq-set-viewer:                      PDFs in SumatraPDF or Evince.
+                                                                (line 6)
 * readq-set-viewer <1>:                  Keys.                  (line 6)
 * readq-stale-extracts:                  Cleaning up.           (line 6)
 * readq-stale-extracts <1>:              Keys.                  (line 6)
@@ -985,7 +997,8 @@ Option index
 * readq-daily-minutes <1>:               When something goes wrong.
                                                                 (line 6)
 * readq-dashboard-columns:               Customizing.           (line 6)
-* readq-default-pdf-viewer:              PDFs in SumatraPDF.    (line 6)
+* readq-default-pdf-viewer:              PDFs in SumatraPDF or Evince.
+                                                                (line 6)
 * readq-default-pdf-viewer <1>:          Customizing.           (line 6)
 * readq-default-priority:                Customizing.           (line 6)
 * readq-edit-extract-note-commands:      Editing an extract beside the book.
@@ -1011,42 +1024,42 @@ Option index
 
 Tag Table:
 Node: Top230
-Node: Getting started2103
-Node: Installing2308
-Node: Checking your setup3581
-Node: Your first ten minutes4321
-Node: Reading every day5074
-Node: The daily loop5337
-Node: How often things come back6204
-Node: When it gets too much6868
-Node: Deadlines and exams7740
-Node: The dashboard9359
-Node: Books10534
-Node: What readq can read10771
-Node: One chapter at a time11746
-Node: PDFs in SumatraPDF12435
-Node: Lectures and videos12963
-Node: Listening with Kokoro13625
-Node: Extracts14067
-Node: Making an extract14438
-Node: Highlight keep or review15047
-Node: Reviewing extracts15920
-Node: Editing an extract beside the book16754
-Node: Where extracts are stored18170
-Node: Silos19157
-Node: Figures20029
-Node: Finding an extract20578
-Node: Cleaning up20997
-Node: Highlights from other PDF viewers21506
-Node: Flashcards21909
-Node: Drafts from a local model23024
-Node: Cards you keep failing23651
-Node: Your data24240
-Node: Customizing25538
-Node: When something goes wrong27476
-Node: Keys28863
-Node: Command index33288
-Node: Option index43621
+Node: Getting started2113
+Node: Installing2318
+Node: Checking your setup3610
+Node: Your first ten minutes4350
+Node: Reading every day5103
+Node: The daily loop5366
+Node: How often things come back6233
+Node: When it gets too much6897
+Node: Deadlines and exams7769
+Node: The dashboard9388
+Node: Books10563
+Node: What readq can read10810
+Node: One chapter at a time11848
+Node: PDFs in SumatraPDF or Evince12547
+Node: Lectures and videos13580
+Node: Listening with Kokoro14252
+Node: Extracts14694
+Node: Making an extract15065
+Node: Highlight keep or review15674
+Node: Reviewing extracts16547
+Node: Editing an extract beside the book17381
+Node: Where extracts are stored18797
+Node: Silos19784
+Node: Figures20656
+Node: Finding an extract21205
+Node: Cleaning up21624
+Node: Highlights from other PDF viewers22133
+Node: Flashcards22536
+Node: Drafts from a local model23651
+Node: Cards you keep failing24278
+Node: Your data24867
+Node: Customizing26165
+Node: When something goes wrong28123
+Node: Keys29708
+Node: Command index34141
+Node: Option index44545
 
 End Tag Table
 

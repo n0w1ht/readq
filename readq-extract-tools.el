@@ -902,8 +902,8 @@ passage in it.  For text and web pages, POINT and SNIPPET locate it."
    ((eq (readq--get book :format) 'media)
     ;; Play from a little before the moment, without moving your place.
     (readq--open-media book (max 0 (- (or point page 0) readq-mpv-mark-lead)) t))
-   ((eq (readq--viewer book) 'sumatra)
-    (readq--sumatra-launch (readq--get book :file) page))
+   ((readq--external-viewer-p book)
+    (readq--external-launch book (readq--get book :file) page))
    (t
     (let ((buf (readq--book-buffer book)))
       (cond

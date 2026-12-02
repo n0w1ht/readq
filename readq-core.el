@@ -427,14 +427,20 @@ This applies to EPUBs (nov.el), text books and web pages."
 (defcustom readq-default-pdf-viewer 'emacs
   "Viewer used for PDFs, unless chosen per book with `readq-set-viewer'."
   :type '(choice (const :tag "Emacs (pdf-tools or doc-view)" emacs)
-                 (const :tag "SumatraPDF" sumatra)))
+                 (const :tag "SumatraPDF" sumatra)
+                 (const :tag "Evince (Document Viewer)" evince)))
 
 (defcustom readq-default-comic-viewer 'emacs
   "Viewer used for comics, unless chosen per book with `readq-set-viewer'.
-SumatraPDF reads CBZ and CBR too, and readq tracks the page there as
-for PDFs."
+SumatraPDF and Evince read CBZ and CBR too, and readq tracks the page
+there as for PDFs."
   :type '(choice (const :tag "Emacs (readq-comic-mode)" emacs)
-                 (const :tag "SumatraPDF" sumatra)))
+                 (const :tag "SumatraPDF" sumatra)
+                 (const :tag "Evince (Document Viewer)" evince)))
+
+(defcustom readq-evince-program "evince"
+  "Evince (Document Viewer) executable, a program name or file."
+  :type 'string)
 
 (defcustom readq-sumatra-program nil
   "SumatraPDF executable, or nil to look for it.
@@ -449,11 +455,12 @@ version), then in %LOCALAPPDATA%/SumatraPDF/ (installed version)."
   :type '(choice (const :tag "Find it" nil) file))
 
 (defcustom readq-sumatra-poll-interval 5
-  "Seconds between two looks at SumatraPDF's settings during a session."
+  "Seconds between two looks at the external viewer during a session.
+For SumatraPDF, at its settings; for Evince, whether the PDF is open."
   :type 'number)
 
 (defcustom readq-external-max-session-minutes 120
-  "Longest reading time counted for one session in SumatraPDF.
+  "Longest reading time counted for one session in SumatraPDF or Evince.
 Time is measured from opening to closing the document, so this caps
 sessions where you walked away."
   :type 'integer)

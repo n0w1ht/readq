@@ -331,7 +331,7 @@ For PDFs without a table of contents, or without pdf-tools."
     (unless book (user-error "The book of this section is not in your queue anymore"))
     (when (readq--missing-p book)
       (user-error "Missing file: %s" file))
-    (if (eq (readq--viewer section) 'sumatra)
+    (if (readq--external-viewer-p section)
         (readq--open-external section)
       (let ((existing (readq--book-buffer book)))
         (cond

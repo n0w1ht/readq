@@ -17,7 +17,7 @@ Each item has a priority from 0 to 100. Important books come back every day, les
 
 | | |
 |---|---|
-| PDF | pdf-tools, pdf-canvas, doc-view, or SumatraPDF on Windows |
+| PDF | pdf-tools, pdf-canvas, doc-view, SumatraPDF on Windows, or Evince on Linux |
 | EPUB | nov.el |
 | Org, Markdown, text, HTML | any mode, and eww |
 | Comics | CBZ, CBR, CB7 |

@@ -81,7 +81,7 @@ Books
 
 * What readq can read::
 * One chapter at a time::
-* PDFs in SumatraPDF::
+* PDFs in SumatraPDF or Evince::
 * Lectures and videos::
 * Listening with Kokoro::
 
@@ -152,7 +152,7 @@ Everything else is optional.  Install only what you read with:
 @item Comics
 @tab 7-Zip@comma{} unar@comma{} or unzip for CBZ only
 @item PDFs outside Emacs
-@tab SumatraPDF (Windows)
+@tab SumatraPDF (Windows)@comma{} or Evince (Linux)
 @item Fast extract search
 @tab consult and ripgrep
 @item Flashcards
@@ -401,7 +401,7 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 @menu
 * What readq can read::
 * One chapter at a time::
-* PDFs in SumatraPDF::
+* PDFs in SumatraPDF or Evince::
 * Lectures and videos::
 * Listening with Kokoro::
 @end menu
@@ -411,12 +411,12 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 
 @findex readq-add-url
 
-@multitable {aaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
+@multitable {aaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
 @headitem File
 @tab Read in
 @tab Your place is
 @item PDF
-@tab pdf-tools@comma{} pdf-canvas@comma{} doc-view@comma{} or SumatraPDF
+@tab pdf-tools@comma{} pdf-canvas@comma{} doc-view@comma{} SumatraPDF or Evince
 @tab the page
 @item EPUB
 @tab nov.el
@@ -428,7 +428,7 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 @tab eww
 @tab the spot
 @item Comics (CBZ@comma{} CBR@comma{} CB7)
-@tab readq's viewer@comma{} or SumatraPDF
+@tab readq's viewer@comma{} SumatraPDF or Evince
 @tab the page
 @item Audio and video
 @tab mpv
@@ -453,8 +453,8 @@ A chapter keeps its own place; reading it doesn't move the book's
 bookmark.  For a PDF without bookmarks@comma{} @samp{M-x readq-add-section} adds a
 chapter by its page numbers.
 
-@node PDFs in SumatraPDF
-@section PDFs in SumatraPDF
+@node PDFs in SumatraPDF or Evince
+@section PDFs in SumatraPDF or Evince
 
 @vindex readq-default-pdf-viewer
 @findex readq-set-viewer
@@ -464,6 +464,14 @@ On Windows you can read a PDF or comic in SumatraPDF instead of Emacs:
 sets it for all.  readq opens SumatraPDF at your page@comma{} and learns the
 new page when you @strong{close the document}.  Highlights you save into the
 PDF there become extracts (see @ref{Highlights from other PDF viewers}).
+
+On Linux@comma{} Evince (GNOME's Document Viewer) works the same way: choose
+@samp{evince} with @code{C-c r v}@comma{} or set @samp{readq-default-pdf-viewer} to @samp{evince}.
+Evince saves your page as you turn pages@comma{} so @code{C-c r n} takes it even
+while the PDF is still open there; closing the PDF in Evince ends the
+session by itself.  readq reads the page with @samp{gio}@comma{} and learns that
+you closed the PDF over D-Bus.  A PDF in @samp{/tmp} has no saved page@comma{} so
+readq asks you for it.
 
 @node Lectures and videos
 @section Lectures and videos
@@ -864,7 +872,7 @@ If you close Emacs before choosing@comma{} it asks you.
 @samp{M-x customize-group RET readq} lists every option with its
 documentation.  The ones people change most:
 
-@multitable {aaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
+@multitable {aaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
 @headitem Option
 @tab Default
 @tab What it sets
@@ -885,7 +893,7 @@ documentation.  The ones people change most:
 @tab other folders a book's extracts can go to
 @item @samp{readq-default-pdf-viewer}
 @tab @samp{emacs}
-@tab @samp{sumatra} to read PDFs in SumatraPDF
+@tab @samp{sumatra} or @samp{evince} to read PDFs outside Emacs
 @item @samp{readq-flashcard-backend}
 @tab @samp{ask}
 @tab @samp{anki} or @samp{org-srs}
@@ -930,6 +938,10 @@ place.
 @strong{SumatraPDF doesn't save my page.}  readq learns it when you close
 the document in SumatraPDF@.  Keep its option @emph{Remember opened files}
 on.
+@item
+@strong{Evince doesn't save my page.}  readq reads it from the file's
+metadata with @samp{gio info}.  Files on a USB stick or in @samp{/tmp} may keep
+none; readq then asks you for the page.
 @item
 @strong{mpv doesn't start.}  Check that @samp{mpv} runs in a terminal@comma{} or set
 @samp{readq-mpv-program}.  For YouTube@comma{} update yt-dlp.
@@ -1079,7 +1091,7 @@ All of @code{C-c r}:
 @tab chapters of a recording
 @item @code{v}
 @tab @samp{readq-set-viewer}
-@tab Emacs or SumatraPDF
+@tab Emacs@comma{} SumatraPDF or Evince
 @item @code{e}
 @tab @samp{readq-extract}
 @tab extract the selection
