@@ -4,6 +4,8 @@
 
 It works the way SuperMemo's incremental reading does, with the files and the editor you already use.
 
+![The queue, read next, extract a passage, review an extract](doc/readq-demo.gif)
+
 ## How it feels
 
 1. Press `C-c r n`. readq opens the most important thing due today, at the page where you stopped.
