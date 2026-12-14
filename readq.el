@@ -504,6 +504,7 @@ Shows a report, with what to do about each problem."
     (define-key map "J" #'readq-find-highlight)
     (define-key map "]" #'readq-next-mark)
     (define-key map "[" #'readq-previous-mark)
+    (define-key map "N" #'readq-missing-marks)
     (define-key map "Q" #'readq-draft-cards)
     (define-key map "t" #'readq-exam)
     (define-key map "A" #'readq-add-directory)

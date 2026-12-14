@@ -550,6 +550,7 @@ extract (@code{C-u C-u C-c r e}: one each).
 @findex readq-extract
 @findex readq-find-highlight
 @findex readq-toggle-finished
+@findex readq-missing-marks
 Not every passage deserves a place in the queue.  Select it@comma{} then:
 
 @multitable {aaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
@@ -569,6 +570,13 @@ there.  @code{C-c r J} lists the highlights of a book and jumps to one;
 You can change your mind later.  On a highlight@comma{} with nothing selected@comma{}
 @code{C-c r e} or @code{C-c r E} makes it an extract.  On a kept extract@comma{} @code{C-c r F}
 puts it in the queue.
+
+If a web page or a book's file changes@comma{} readq may no longer find a
+passage you marked in it.  It says how many when it shows the book (in
+an EPUB@comma{} the chapter)@comma{} and @code{C-c r N} lists them.  Select where a
+passage is now@comma{} then choose it with @code{C-c r N} to move it there.
+Without a selection you can remove a highlight@comma{} or open an extract's
+note to see what it was.
 
 @node Reviewing extracts
 @section Reviewing extracts

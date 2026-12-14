@@ -455,6 +455,13 @@ on a highlight removes it.
 selected, ‘C-c r e’ or ‘C-c r E’ makes it an extract.  On a kept
 extract, ‘C-c r F’ puts it in the queue.
 
+   If a web page or a book's file changes, readq may no longer find a
+passage you marked in it.  It says how many when it shows the book (in
+an EPUB, the chapter), and ‘C-c r N’ lists them.  Select where a passage
+is now, then choose it with ‘C-c r N’ to move it there.  Without a
+selection you can remove a highlight, or open an extract's note to see
+what it was.
+
 
 File: readq.info,  Node: Reviewing extracts,  Next: Editing an extract beside the book,  Prev: Highlight keep or review,  Up: Extracts
 
@@ -923,6 +930,8 @@ Command index
 * readq-mark-ready <2>:                  Drafts from a local model.
                                                                 (line 6)
 * readq-media-mark:                      Keys.                  (line 6)
+* readq-missing-marks:                   Highlight keep or review.
+                                                                (line 6)
 * readq-mode:                            Installing.            (line 6)
 * readq-mode <1>:                        When something goes wrong.
                                                                 (line 6)
@@ -1056,23 +1065,23 @@ Node: Listening with Kokoro14252
 Node: Extracts14694
 Node: Making an extract15065
 Node: Highlight keep or review15674
-Node: Reviewing extracts16547
-Node: Editing an extract beside the book17381
-Node: Where extracts are stored19246
-Node: Silos20233
-Node: Figures21105
-Node: Finding an extract21654
-Node: Cleaning up22073
-Node: Highlights from other PDF viewers22582
-Node: Flashcards22985
-Node: Drafts from a local model24100
-Node: Cards you keep failing24727
-Node: Your data25316
-Node: Customizing26614
-Node: When something goes wrong28572
-Node: Keys30157
-Node: Command index34590
-Node: Option index45294
+Node: Reviewing extracts16921
+Node: Editing an extract beside the book17755
+Node: Where extracts are stored19620
+Node: Silos20607
+Node: Figures21479
+Node: Finding an extract22028
+Node: Cleaning up22447
+Node: Highlights from other PDF viewers22956
+Node: Flashcards23359
+Node: Drafts from a local model24474
+Node: Cards you keep failing25101
+Node: Your data25690
+Node: Customizing26988
+Node: When something goes wrong28946
+Node: Keys30531
+Node: Command index34964
+Node: Option index45808
 
 End Tag Table
 

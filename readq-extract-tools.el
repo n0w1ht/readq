@@ -999,34 +999,53 @@ whitespace collapsed; its :tail, its last words, gives the exact end."
             (goto-char (1+ (match-beginning 0)))))))
     (or best estimate)))
 
+(defvar-local readq--missing-marks nil
+  "The passages marked in this book buffer that readq could not find.
+Each is a plist: (:kind highlight :book BOOK :mark HIGHLIGHT) or
+\(:kind extract :item EXTRACT :piece N), N being the passage's index
+in `readq--extract-pieces'.")
+
+(defun readq--note-missing (kind entries)
+  "Make ENTRIES the passages of KIND missing in this buffer."
+  (setq readq--missing-marks
+        (append (cl-remove-if (lambda (e) (eq (plist-get e :kind) kind))
+                              readq--missing-marks)
+                entries)))
+
 (defun readq--decorate-extracts ()
   "Highlight the passages of this book buffer that you extracted.
 For an EPUB, only those of the current chapter.  PDFs have their own
-highlights."
+highlights.  Those not found are kept in `readq--missing-marks'."
   (remove-overlays (point-min) (point-max) 'readq-extract t)
-  (when-let* ((book (and readq-show-extracts-in-epub (readq--buffer-book)))
-              (format (readq--get book :format))
-              ((or (eq format 'epub) (readq--point-format-p format))))
-    (dolist (x (cl-remove-if (lambda (x) (or (readq--get x :parent) (readq--get x :figure)))
-                             (readq--extracts-of book t)))
-      (dolist (piece (readq--extract-pieces x))
-        (when (or (not (eq format 'epub))
-                  (eql (plist-get piece :page) nov-documents-index))
-          (when-let* ((m (readq--find-text (plist-get piece :snippet)
-                                          (plist-get piece :point))))
-            (let ((ov (make-overlay (car m)
-                                    (max (cdr m)
-                                         (readq--passage-end
-                                          (car m) piece
-                                          ;; nov.el and eww text was unfilled.
-                                          (memq format '(epub html)))))))
-              (overlay-put ov 'readq-extract t)
-              (overlay-put ov 'readq-extract-id (readq--get x :id))
-              (overlay-put ov 'face 'readq-extract-face)
-              (overlay-put ov 'help-echo
-                           (concat "Extract: " (readq--get x :title)
-                                   (substitute-command-keys
-                                    "\n\\[readq-delete-extract] deletes it with its note"))))))))))
+  (let (missing)
+    (when-let* ((book (and readq-show-extracts-in-epub (readq--buffer-book)))
+                (format (readq--get book :format))
+                ((or (eq format 'epub) (readq--point-format-p format))))
+      (dolist (x (cl-remove-if (lambda (x) (or (readq--get x :parent) (readq--get x :figure)))
+                               (readq--extracts-of book t)))
+        (let ((n -1))
+          (dolist (piece (readq--extract-pieces x))
+            (cl-incf n)
+            (when (and (plist-get piece :snippet)
+                       (or (not (eq format 'epub))
+                           (eql (plist-get piece :page) nov-documents-index)))
+              (if-let* ((m (readq--find-text (plist-get piece :snippet)
+                                             (plist-get piece :point))))
+                  (let ((ov (make-overlay (car m)
+                                          (max (cdr m)
+                                               (readq--passage-end
+                                                (car m) piece
+                                                ;; nov.el and eww text was unfilled.
+                                                (memq format '(epub html)))))))
+                    (overlay-put ov 'readq-extract t)
+                    (overlay-put ov 'readq-extract-id (readq--get x :id))
+                    (overlay-put ov 'face 'readq-extract-face)
+                    (overlay-put ov 'help-echo
+                                 (concat "Extract: " (readq--get x :title)
+                                         (substitute-command-keys
+                                          "\n\\[readq-delete-extract] deletes it with its note"))))
+                (push (list :kind 'extract :item x :piece n) missing)))))))
+    (readq--note-missing 'extract (nreverse missing))))
 
 ;;;;; Importing PDF highlights (SumatraPDF, pdf-tools, ...)
 

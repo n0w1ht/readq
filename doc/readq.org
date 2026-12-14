@@ -316,6 +316,7 @@ extract (~C-u C-u C-c r e~: one each).
 #+findex: readq-extract
 #+findex: readq-find-highlight
 #+findex: readq-toggle-finished
+#+findex: readq-missing-marks
 Not every passage deserves a place in the queue.  Select it, then:
 
 | ~C-c r H~ | *highlight* it and nothing more                              |
@@ -330,6 +331,13 @@ there.  ~C-c r J~ lists the highlights of a book and jumps to one;
 You can change your mind later.  On a highlight, with nothing selected,
 ~C-c r e~ or ~C-c r E~ makes it an extract.  On a kept extract, ~C-c r F~
 puts it in the queue.
+
+If a web page or a book's file changes, readq may no longer find a
+passage you marked in it.  It says how many when it shows the book (in
+an EPUB, the chapter), and ~C-c r N~ lists them.  Select where a
+passage is now, then choose it with ~C-c r N~ to move it there.
+Without a selection you can remove a highlight, or open an extract's
+note to see what it was.
 
 ** Reviewing extracts
 #+findex: readq-goto-source

@@ -238,27 +238,128 @@ book, those of every book.  Your bookmark in the book does not move."
 
 (defun readq--decorate-highlights ()
   "Show the highlights of this book in its buffer.
-For an EPUB, those of the current chapter.  PDFs have their own."
+For an EPUB, those of the current chapter.  PDFs have their own.
+Those not found are kept in `readq--missing-marks'."
   (remove-overlays (point-min) (point-max) 'readq-highlight t)
-  (when-let* ((book (readq--buffer-book))
-              (format (readq--get book :format))
-              ((or (eq format 'epub) (readq--point-format-p format))))
-    (dolist (h (readq--get book :highlights))
-      (when (or (not (eq format 'epub))
-                (eql (plist-get h :page) nov-documents-index))
-        (when-let* ((m (readq--find-text (plist-get h :snippet) (plist-get h :point))))
-          (let ((ov (make-overlay (car m)
-                                  (max (cdr m)
-                                       (readq--passage-end (car m) h
-                                                           (memq format '(epub html)))))))
-            (overlay-put ov 'readq-highlight t)
-            (overlay-put ov 'readq-highlight-id (plist-get h :id))
-            (overlay-put ov 'face 'readq-highlight-face)
-            (overlay-put ov 'help-echo
-                         (substitute-command-keys
-                          "Highlight.  \\[readq-extract] makes it an extract, \\[universal-argument] \\[readq-highlight] removes it"))))))))
+  (let (missing)
+    (when-let* ((book (readq--buffer-book))
+                (format (readq--get book :format))
+                ((or (eq format 'epub) (readq--point-format-p format))))
+      (dolist (h (readq--get book :highlights))
+        (when (and (plist-get h :snippet)
+                   (or (not (eq format 'epub))
+                       (eql (plist-get h :page) nov-documents-index)))
+          (if-let* ((m (readq--find-text (plist-get h :snippet) (plist-get h :point))))
+              (let ((ov (make-overlay (car m)
+                                      (max (cdr m)
+                                           (readq--passage-end (car m) h
+                                                               (memq format '(epub html)))))))
+                (overlay-put ov 'readq-highlight t)
+                (overlay-put ov 'readq-highlight-id (plist-get h :id))
+                (overlay-put ov 'face 'readq-highlight-face)
+                (overlay-put ov 'help-echo
+                             (substitute-command-keys
+                              "Highlight.  \\[readq-extract] makes it an extract, \\[universal-argument] \\[readq-highlight] removes it")))
+            (push (list :kind 'highlight :book book :mark h) missing)))))
+    (readq--note-missing 'highlight (nreverse missing))))
 
 (add-hook 'readq-book-display-hook #'readq--decorate-highlights)
+
+;;;;; Passages that are no longer found
+
+;; A web page or a book file can change after you marked a passage in
+;; it.  readq then cannot show it, and says so.
+
+(defun readq--report-missing ()
+  "Say how many passages marked in this buffer were not found."
+  (when readq--missing-marks
+    (let ((n (length readq--missing-marks)))
+      (message "%s you marked %s not found here; %s shows %s"
+               (if (= n 1) "A passage" (format "%d passages" n))
+               (if (= n 1) "was" "were")
+               (substitute-command-keys "\\[readq-missing-marks]")
+               (if (= n 1) "it" "them")))))
+
+(add-hook 'readq-book-display-hook #'readq--report-missing 90)
+
+(defun readq--missing-label (entry)
+  "Return a line describing ENTRY of `readq--missing-marks'."
+  (if (eq (plist-get entry :kind) 'highlight)
+      (concat "Highlight, "
+              (readq--highlight-label (plist-get entry :book) (plist-get entry :mark)))
+    (let* ((x (plist-get entry :item))
+           (pieces (readq--extract-pieces x)))
+      (format "Extract: %s%s" (readq--get x :title)
+              (if (cdr pieces)
+                  (format " (passage %d of %d)" (1+ (plist-get entry :piece)) (length pieces))
+                "")))))
+
+(defun readq--move-missing (entry part)
+  "Move the passage of ENTRY, a missing one, to the selected PART."
+  (let ((meta (readq--part-meta part)))
+    (if (eq (plist-get entry :kind) 'highlight)
+        (let* ((book (plist-get entry :book))
+               (h (plist-get entry :mark))
+               (new (append (list :id (plist-get h :id)
+                                  :text (plist-get part :text)
+                                  :section (plist-get part :section)
+                                  :date (plist-get h :date))
+                            meta)))
+          (readq--put book :highlights
+                      (mapcar (lambda (o) (if (eq o h) new o))
+                              (readq--get book :highlights))))
+      (let ((x (plist-get entry :item)))
+        (if-let* ((parts (readq--get x :parts)))
+            (readq--put x :parts
+                        (let ((i -1))
+                          (mapcar (lambda (p)
+                                    (if (= (cl-incf i) (plist-get entry :piece))
+                                        (append meta (list :section (plist-get part :section)))
+                                      p))
+                                  parts)))
+          (apply #'readq--put x meta))))))
+
+;;;###autoload
+(defun readq-missing-marks ()
+  "Find again a passage you marked here that is no longer found.
+That happens when a web page or a book's file changed.  readq says
+so when it shows the book.  Choose the passage; then, with the place
+where it is now selected, move it there.  Otherwise remove a
+highlight, or open an extract's note to see what it was.  In an
+EPUB, those of the chapter shown."
+  (interactive)
+  (unless (readq--buffer-book) (user-error "Not in a book of your queue"))
+  (unless readq--missing-marks
+    (user-error "Everything you marked here was found"))
+  (let* ((table (mapcar (lambda (e) (cons (readq--missing-label e) e))
+                        readq--missing-marks))
+         (entry (cdr (assoc (completing-read "Passage not found: " table nil t) table)))
+         (highlight (eq (plist-get entry :kind) 'highlight))
+         (parts (and (readq--selection-p)
+                     (cl-remove-if (lambda (p) (plist-get p :image))
+                                   (readq--text-parts (readq--text-cleaner)))))
+         (choice (read-multiple-choice
+                  "Do what? "
+                  (append (when parts '((?m "move it to the selection")))
+                          (if highlight
+                              '((?r "remove the highlight"))
+                            '((?o "open its note")))
+                          '((?q "quit"))))))
+    (pcase (car choice)
+      (?m
+       (when (cdr parts) (user-error "Select only the one passage"))
+       (readq--move-missing entry (car parts))
+       (readq--done-selecting)
+       (readq--save)
+       (readq--decorate-highlights)
+       (readq--decorate-extracts)
+       (message "Moved"))
+      (?r
+       (readq--forget-highlight (plist-get entry :book) (plist-get entry :mark))
+       (readq--save)
+       (readq--decorate-highlights)
+       (message "Highlight removed"))
+      (?o (readq--show-extract-note (plist-get entry :item))))))
 
 ;;;;; Going from one highlight to the next
 

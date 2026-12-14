@@ -194,6 +194,73 @@
                   (should-not (readq-htest--note-buffers))))))
         (mapc #'kill-buffer (readq-htest--note-buffers))))))
 
+(defmacro readq-htest--choosing (kind key &rest body)
+  "Run BODY answering the missing passage of KIND (a string) and action KEY."
+  (declare (indent 2))
+  `(cl-letf (((symbol-function 'completing-read)
+              (lambda (_prompt table &rest _)
+                (car (cl-find-if (lambda (c) (string-prefix-p ,kind (car c))) table))))
+             ((symbol-function 'read-multiple-choice)
+              (lambda (_prompt choices &rest _) (assq ,key choices))))
+     ,@body))
+
+(ert-deftest readq-htest-missing-marks ()
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t)
+           x)
+      (readq-open book)
+      (readq-ftest--run-timers)
+      (readq-htest--select (readq-htest--range "muscular organ" "blood vessels"))
+      (readq-highlight)
+      (readq-htest--select (readq-htest--range "located between" "the lungs,"))
+      (setq x (readq-extract))
+      (deactivate-mark)
+      (run-hooks 'readq-book-display-hook)
+      (should-not readq--missing-marks)
+      ;; The text changes under both passages.
+      (let ((inhibit-read-only t))
+        (goto-char (point-min))
+        (while (re-search-forward "muscular\\|located" nil t)
+          (replace-match (if (equal (match-string 0) "located") "found" "strong"))))
+      (let ((shown nil))
+        (cl-letf (((symbol-function 'message)
+                   (lambda (fmt &rest args) (setq shown (apply #'format fmt args)))))
+          (run-hooks 'readq-book-display-hook))
+        (should (= (length readq--missing-marks) 2))
+        (should (string-match-p "2 passages" shown)))
+      (should-not (readq-htest--highlights))
+      ;; Select where the extract's passage is now, and move it there.
+      (let ((range (readq-htest--range "found between" "the lungs,")))
+        (readq-htest--select range)
+        (readq-htest--choosing "Extract" ?m (readq-missing-marks))
+        (should (string-prefix-p "found between" (readq--get x :snippet)))
+        (should (equal (readq-htest--highlights) (list range)))
+        (should (= (length readq--missing-marks) 1)))
+      ;; Without a selection, a highlight can be removed.
+      (deactivate-mark)
+      (readq-htest--choosing "Highlight" ?r (readq-missing-marks))
+      (should-not (readq--get book :highlights))
+      (should-not readq--missing-marks)
+      (should-error (readq-missing-marks) :type 'user-error))))
+
+(ert-deftest readq-htest-move-missing-part ()
+  (readq-xtest--with-db
+    (let* ((book (readq-add-book (readq-test--touch "heart.txt") 20))
+           (x (readq--create-extract book "One passage. Another passage.")))
+      (readq--put x :parts (list (list :point 1 :snippet "One passage.")
+                                 (list :point 50 :snippet "Another passage.")))
+      ;; Only the passage moved changes.
+      (readq--move-missing (list :kind 'extract :item x :piece 1)
+                           (list :text "Another passage, rewritten." :point 70))
+      (should (equal (plist-get (car (readq--get x :parts)) :snippet) "One passage."))
+      (should (equal (plist-get (cadr (readq--get x :parts)) :snippet)
+                     "Another passage, rewritten."))
+      (should (= (plist-get (cadr (readq--get x :parts)) :point) 70)))))
+
 (ert-deftest readq-htest-passage-end-repeated-tail ()
   ;; The last words may also appear earlier: the end nearest the
   ;; expected length wins.
