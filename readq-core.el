@@ -1269,11 +1269,23 @@ File names are compared case-insensitively on Windows."
 
 (defun readq--format (file)
   "Return the book format of FILE according to `readq-file-extensions'.
-URLs are `media': they are played in mpv."
-  (if (readq--url-p file)
-      'media
-    (when-let* ((ext (file-name-extension file)))
-      (cdr (assoc (downcase ext) readq-file-extensions)))))
+URLs are `media': they are played in mpv.  Info files are `info'."
+  (cond
+   ((readq--url-p file) 'media)
+   ;; Info manuals are often compressed: emacs.info.gz.
+   ((string-match-p "\\.info\\(?:\\.[[:alnum:]]+\\)?\\'" file) 'info)
+   ((file-name-extension file)
+    (cdr (assoc (downcase (file-name-extension file)) readq-file-extensions)))))
+
+(defun readq--chapter-format-p (format)
+  "Return non-nil if books of FORMAT are read chapter by chapter.
+They are EPUBs, whose chapters are numbered from 0, and Info
+manuals, whose nodes are."
+  (memq format '(epub info)))
+
+(defun readq--chapter-word (format)
+  "Return the word for a chapter of a book of FORMAT, such as \"ch\"."
+  (if (eq format 'info) "node" "ch"))
 
 ;;;; Dates and scheduling
 
@@ -1454,7 +1466,7 @@ TOTAL is the number of pages or chapters."
     (and point point-max
          (min 1.0 (/ (float (1- point)) (max 1 (1- point-max))))))
    ((not (and page total (> total 0))) nil)
-   ((eq format 'epub)
+   ((readq--chapter-format-p format)
     (let ((frac (if (and point point-max (> point-max 1))
                     (/ (float (1- point)) (1- point-max))
                   0.0)))
@@ -1479,7 +1491,9 @@ For an extract, return the position of the extract in its source."
            (let ((start (readq--get book :start)) (end (readq--get book :end)))
              (pcase (readq--get (readq--item-book book) :format)
                ((or 'pdf 'comic) (format "p %d (%d–%d)" (or page start) start end))
-               ('epub (format "ch %d (%d–%d)" (1+ (or page start)) (1+ start) (1+ end)))
+               ((and (or 'epub 'info) format)
+                (format "%s %d (%d–%d)" (readq--chapter-word format)
+                        (1+ (or page start)) (1+ start) (1+ end)))
                ('media (format "%s (%s)" (readq--format-time (or (readq--get book :time) start))
                                (readq--section-location book)))
                (_ (format "%s %d%%" (readq--section-location book)
@@ -1491,13 +1505,15 @@ For an extract, return the position of the extract in its source."
           ((readq--extract-p book)
            (let ((format (readq--get (readq--book-by-id (readq--get book :book))
                                      :format)))
-             (cond ((eq format 'epub) (format "ch %d" (1+ page)))
+             (cond ((readq--chapter-format-p format)
+                    (format "%s %d" (readq--chapter-word format) (1+ page)))
                    ((eq format 'media) (readq--format-time page))
                    ((readq--point-format-p format)
                     (if (> page 0) (format "§ %d" page) "start"))
                    (t (format "p %d" page)))))
-          ((eq (readq--get book :format) 'epub)
-           (format "ch %d/%s" (1+ page) (or total "?")))
+          ((readq--chapter-format-p (readq--get book :format))
+           (format "%s %d/%s" (readq--chapter-word (readq--get book :format))
+                   (1+ page) (or total "?")))
           ((readq--point-format-p (readq--get book :format))
            (if (and total (> total 0))
                (format "§ %d/%d" page total)

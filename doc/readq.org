@@ -228,6 +228,7 @@ time by book and tag (~w~, ~m~, ~y~ for week, month, year).
 
 ** What readq can read
 #+findex: readq-add-url
+#+findex: readq-add-book
 
 | File                           | Read in                         | Your place is   |
 |--------------------------------+---------------------------------+-----------------|
@@ -235,9 +236,17 @@ time by book and tag (~w~, ~m~, ~y~ for week, month, year).
 | EPUB                           | nov.el                          | the spot in the chapter |
 | Org, Markdown, text            | any mode                        | the spot, found again by its words |
 | HTML                           | eww                             | the spot        |
+| Info manuals                   | Emacs's Info reader             | the spot in the node |
 | Comics (CBZ, CBR, CB7)         | readq's viewer, SumatraPDF or Evince | the page   |
 | Audio and video                | mpv                             | the time        |
 | YouTube and other sites        | mpv with yt-dlp (~C-c r u~ to add) | the time     |
+
+To read an Info manual, such as the Emacs Lisp introduction, add it
+with =M-x readq-add-info-manual= and choose it by name; ~C-c r a~ on
+an =.info= file works too.  readq reads it node by node, as an EPUB
+chapter by chapter, and opens it in an Info buffer of its own.  If you
+follow a link there to another manual, your place in the book stays
+where it was until you come back.
 
 ** One chapter at a time
 #+findex: readq-add-sections
@@ -251,6 +260,9 @@ book itself, so only the chosen chapters come up.
 A chapter keeps its own place; reading it doesn't move the book's
 bookmark.  For a PDF without bookmarks, =M-x readq-add-section= adds a
 chapter by its page numbers.
+
+In an Info manual, the chapters are its nodes, nested as the manual
+nests them; a chapter takes in its sections, up to the next chapter.
 
 ** PDFs in SumatraPDF or Evince
 #+vindex: readq-default-pdf-viewer
@@ -345,6 +357,8 @@ note to see what it was.
 #+findex: readq-pen
 #+findex: readq-highlight
 #+findex: readq-focus
+#+findex: readq-toggle-marks
+#+findex: readq-next-mark
 Highlights can be made with different pens, as in org-remark.  Select
 a passage and press ~C-c r w~ to choose one:
 
@@ -357,6 +371,11 @@ its pen.  An extract made from a highlight keeps its pen and takes the
 pen's tags, so ~C-c r /~ on "review" brings up those you marked to
 review.  Extracts have =(*)= after them, telling that they have a note;
 =readq-extract-icon= changes it.
+
+To read without them, ~C-c r .~ hides the highlights and extracts of
+the book you are in; press it again to show them.  Hidden, they are
+still there: ~C-c r ]~ goes to them, and ~C-c r e~ on one makes it an
+extract.
 
 Pens are set in =readq-pens=.  Besides its look and tags, a pen can
 give its extracts a priority, its PDF highlights a color, and its
@@ -673,7 +692,6 @@ The full list of changes is in [[https://github.com/n0w1ht/readq/blob/main/CHANG
 #+findex: readq-finish-session
 #+findex: readq-open
 #+findex: readq-suggest
-#+findex: readq-add-book
 #+findex: readq-add-directory
 #+findex: readq-add-url
 #+findex: readq-set-priority

@@ -101,7 +101,7 @@ web pages this must be called in the book's buffer."
         (max 0.0 (min 1.0 (/ (float (- point (car bounds)))
                              (max 1 (- (cdr bounds) (car bounds))))))))
      ((not (and page start end)) nil)
-     ((eq format 'epub)
+     ((readq--chapter-format-p format)
       (let ((frac (if (and point (plist-get pos :point-max) (> (plist-get pos :point-max) 1))
                       (/ (float (1- point)) (1- (plist-get pos :point-max)))
                     0.0)))
@@ -115,8 +115,10 @@ web pages this must be called in the book's buffer."
     (pcase (readq--get (readq--item-book section) :format)
       ((or 'pdf 'comic)
        (if (eql start end) (format "p %d" start) (format "p %d–%d" start end)))
-      ('epub (if (eql start end) (format "ch %d" (1+ start))
-               (format "ch %d–%d" (1+ start) (1+ end))))
+      ((and (or 'epub 'info) format)
+       (let ((word (readq--chapter-word format)))
+         (if (eql start end) (format "%s %d" word (1+ start))
+           (format "%s %d–%d" word (1+ start) (1+ end)))))
       ('media (format "%s–%s" (readq--format-time start) (readq--format-time end)))
       (_ (make-string (max 1 (or (readq--get section :level) 1)) ?§)))))
 
@@ -218,6 +220,34 @@ Needs nov.el."
             (readq--outline-ends entries (1- (length nov-documents)))))
       (unless existing (kill-buffer buf)))))
 
+(defun readq--info-outline (book)
+  "Return the table of contents of the Info manual BOOK as plists.
+Each has :title, :depth, :start and :end, the indexes of its nodes;
+a node is nested in the one its Up pointer names.  The Top node is
+left out."
+  (let* ((file (readq--get book :file))
+         (ups (readq--info-headers file))
+         (nodes (mapcar #'car ups))
+         (depths (make-hash-table :test #'equal))
+         entries)
+    (cl-labels ((depth (name seen)
+                  (or (gethash name depths)
+                      (puthash name
+                               (let ((up (cdr (assoc name ups))))
+                                 (if (or (null up) (string-prefix-p "(" up)
+                                         (member up seen) (not (assoc up ups)))
+                                     0
+                                   (1+ (depth up (cons name seen)))))
+                               depths))))
+      (dolist (header ups)
+        (let ((start (cl-position (car header) nodes :test #'equal))
+              (d (depth (car header) nil)))
+          (when (and start (> d 0))
+            (push (list :title (car header) :depth d :start start) entries)))))
+    (readq--outline-ends (sort (nreverse entries)
+                               (lambda (a b) (< (plist-get a :start) (plist-get b :start))))
+                         (1- (length nodes)))))
+
 (defun readq--html-outline-titles (file)
   "Return the headings of the HTML FILE as (LEVEL TITLE), in order."
   (let ((dom (with-temp-buffer
@@ -255,6 +285,7 @@ Each has :title, :depth, :heading, :level and :occurrence."
   (pcase (readq--get book :format)
     ('pdf (readq--pdf-outline book))
     ('epub (readq--epub-outline book))
+    ('info (readq--info-outline book))
     ('media (readq--media-outline book))
     (_ (readq--text-outline book))))
 
@@ -434,8 +465,9 @@ That is where you left it, or else its beginning."
                         (format "p %d–%d" (plist-get e :start) (plist-get e :end)))
                        ('media (format "%s–%s" (readq--format-time (plist-get e :start))
                                        (readq--format-time (plist-get e :end))))
-                       ('epub (format "ch %d–%d" (1+ (plist-get e :start))
-                                      (1+ (plist-get e :end))))
+                       ((and (or 'epub 'info) format)
+                        (format "%s %d–%d" (readq--chapter-word format)
+                                (1+ (plist-get e :start)) (1+ (plist-get e :end))))
                        (_ ""))))
          (list i (vector (if mark "*" " ")
                          (cond (mark (format "%d" mark))

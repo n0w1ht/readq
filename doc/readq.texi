@@ -414,6 +414,7 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 @section What readq can read
 
 @findex readq-add-url
+@findex readq-add-book
 
 @multitable {aaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
 @headitem File
@@ -431,6 +432,9 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 @item HTML
 @tab eww
 @tab the spot
+@item Info manuals
+@tab Emacs's Info reader
+@tab the spot in the node
 @item Comics (CBZ@comma{} CBR@comma{} CB7)
 @tab readq's viewer@comma{} SumatraPDF or Evince
 @tab the page
@@ -441,6 +445,13 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 @tab mpv with yt-dlp (@code{C-c r u} to add)
 @tab the time
 @end multitable
+
+To read an Info manual@comma{} such as the Emacs Lisp introduction@comma{} add it
+with @samp{M-x readq-add-info-manual} and choose it by name; @code{C-c r a} on
+an @samp{.info} file works too.  readq reads it node by node@comma{} as an EPUB
+chapter by chapter@comma{} and opens it in an Info buffer of its own.  If you
+follow a link there to another manual@comma{} your place in the book stays
+where it was until you come back.
 
 @node One chapter at a time
 @section One chapter at a time
@@ -456,6 +467,9 @@ book itself@comma{} so only the chosen chapters come up.
 A chapter keeps its own place; reading it doesn't move the book's
 bookmark.  For a PDF without bookmarks@comma{} @samp{M-x readq-add-section} adds a
 chapter by its page numbers.
+
+In an Info manual@comma{} the chapters are its nodes@comma{} nested as the manual
+nests them; a chapter takes in its sections@comma{} up to the next chapter.
 
 @node PDFs in SumatraPDF or Evince
 @section PDFs in SumatraPDF or Evince
@@ -594,6 +608,8 @@ note to see what it was.
 @findex readq-pen
 @findex readq-highlight
 @findex readq-focus
+@findex readq-toggle-marks
+@findex readq-next-mark
 Highlights can be made with different pens@comma{} as in org-remark.  Select
 a passage and press @code{C-c r w} to choose one:
 
@@ -611,6 +627,11 @@ its pen.  An extract made from a highlight keeps its pen and takes the
 pen's tags@comma{} so @code{C-c r /} on ``review'' brings up those you marked to
 review.  Extracts have @samp{(*)} after them@comma{} telling that they have a note;
 @samp{readq-extract-icon} changes it.
+
+To read without them@comma{} @code{C-c r .} hides the highlights and extracts of
+the book you are in; press it again to show them.  Hidden@comma{} they are
+still there: @code{C-c r ]} goes to them@comma{} and @code{C-c r e} on one makes it an
+extract.
 
 Pens are set in @samp{readq-pens}.  Besides its look and tags@comma{} a pen can
 give its extracts a priority@comma{} its PDF highlights a color@comma{} and its
@@ -1031,7 +1052,6 @@ The full list of changes is in @uref{https://github.com/n0w1ht/readq/blob/main/C
 @findex readq-finish-session
 @findex readq-open
 @findex readq-suggest
-@findex readq-add-book
 @findex readq-add-directory
 @findex readq-add-url
 @findex readq-set-priority

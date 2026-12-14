@@ -336,9 +336,17 @@ PDF                       pdf-tools, pdf-canvas, doc-view, SumatraPDF or Evince 
 EPUB                      nov.el                                                  the spot in the chapter
 Org, Markdown, text       any mode                                                the spot, found again by its words
 HTML                      eww                                                     the spot
+Info manuals              Emacs's Info reader                                     the spot in the node
 Comics (CBZ, CBR, CB7)    readq's viewer, SumatraPDF or Evince                    the page
 Audio and video           mpv                                                     the time
 YouTube and other sites   mpv with yt-dlp (‘C-c r u’ to add)                      the time
+
+   To read an Info manual, such as the Emacs Lisp introduction, add it
+with ‘M-x readq-add-info-manual’ and choose it by name; ‘C-c r a’ on an
+‘.info’ file works too.  readq reads it node by node, as an EPUB chapter
+by chapter, and opens it in an Info buffer of its own.  If you follow a
+link there to another manual, your place in the book stays where it was
+until you come back.
 
 
 File: readq.info,  Node: One chapter at a time,  Next: PDFs in SumatraPDF or Evince,  Prev: What readq can read,  Up: Books
@@ -355,6 +363,9 @@ book itself, so only the chosen chapters come up.
    A chapter keeps its own place; reading it doesn't move the book's
 bookmark.  For a PDF without bookmarks, ‘M-x readq-add-section’ adds a
 chapter by its page numbers.
+
+   In an Info manual, the chapters are its nodes, nested as the manual
+nests them; a chapter takes in its sections, up to the next chapter.
 
 
 File: readq.info,  Node: PDFs in SumatraPDF or Evince,  Next: Lectures and videos,  Prev: One chapter at a time,  Up: Books
@@ -488,6 +499,11 @@ changes its pen.  An extract made from a highlight keeps its pen and
 takes the pen's tags, so ‘C-c r /’ on "review" brings up those you
 marked to review.  Extracts have ‘(*)’ after them, telling that they
 have a note; ‘readq-extract-icon’ changes it.
+
+   To read without them, ‘C-c r .’ hides the highlights and extracts of
+the book you are in; press it again to show them.  Hidden, they are
+still there: ‘C-c r ]’ goes to them, and ‘C-c r e’ on one makes it an
+extract.
 
    Pens are set in ‘readq-pens’.  Besides its look and tags, a pen can
 give its extracts a priority, its PDF highlights a color, and its
@@ -893,8 +909,8 @@ Command index
 * readq <2>:                             The dashboard.         (line 6)
 * readq-add-book:                        Your first ten minutes.
                                                                 (line 6)
-* readq-add-book <1>:                    Lectures and videos.   (line 6)
-* readq-add-book <2>:                    Keys.                  (line 6)
+* readq-add-book <1>:                    What readq can read.   (line 6)
+* readq-add-book <2>:                    Lectures and videos.   (line 6)
 * readq-add-directory:                   Your first ten minutes.
                                                                 (line 6)
 * readq-add-directory <1>:               Keys.                  (line 6)
@@ -976,7 +992,8 @@ Command index
                                                                 (line 6)
 * readq-next <1>:                        The daily loop.        (line 6)
 * readq-next <2>:                        When it gets too much. (line 6)
-* readq-next-mark:                       Editing an extract beside the book.
+* readq-next-mark:                       Pens.                  (line 6)
+* readq-next-mark <1>:                   Editing an extract beside the book.
                                                                 (line 6)
 * readq-open:                            The daily loop.        (line 6)
 * readq-open <1>:                        Reviewing extracts.    (line 6)
@@ -1027,6 +1044,7 @@ Command index
 * readq-toggle-finished <1>:             Highlight keep or review.
                                                                 (line 6)
 * readq-toggle-finished <2>:             Keys.                  (line 6)
+* readq-toggle-marks:                    Pens.                  (line 6)
 * readq-toggle-pause:                    When it gets too much. (line 6)
 * readq-toggle-pause <1>:                Keys.                  (line 6)
 * readq-update-anki-cards:               Flashcards.            (line 6)
@@ -1098,31 +1116,31 @@ Node: Deadlines and exams7806
 Node: The dashboard9425
 Node: Books10600
 Node: What readq can read10847
-Node: One chapter at a time11885
-Node: PDFs in SumatraPDF or Evince12584
-Node: Lectures and videos13617
-Node: Listening with Kokoro14289
-Node: Extracts14731
-Node: Making an extract15102
-Node: Highlight keep or review15711
-Node: Pens16977
-Node: Reviewing extracts18046
-Node: Editing an extract beside the book18880
-Node: Where extracts are stored20793
-Node: Silos21780
-Node: Figures22652
-Node: Finding an extract23201
-Node: Cleaning up23620
-Node: Highlights from other PDF viewers24129
-Node: Flashcards24532
-Node: Drafts from a local model25647
-Node: Cards you keep failing26274
-Node: Your data26863
-Node: Customizing28161
-Node: When something goes wrong30119
-Node: Keys31704
-Node: Command index36137
-Node: Option index47200
+Node: One chapter at a time12382
+Node: PDFs in SumatraPDF or Evince13222
+Node: Lectures and videos14255
+Node: Listening with Kokoro14927
+Node: Extracts15369
+Node: Making an extract15740
+Node: Highlight keep or review16349
+Node: Pens17615
+Node: Reviewing extracts18916
+Node: Editing an extract beside the book19750
+Node: Where extracts are stored21663
+Node: Silos22650
+Node: Figures23522
+Node: Finding an extract24071
+Node: Cleaning up24490
+Node: Highlights from other PDF viewers24999
+Node: Flashcards25402
+Node: Drafts from a local model26517
+Node: Cards you keep failing27144
+Node: Your data27733
+Node: Customizing29031
+Node: When something goes wrong30989
+Node: Keys32574
+Node: Command index37007
+Node: Option index48216
 
 End Tag Table
 

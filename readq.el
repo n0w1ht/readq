@@ -42,6 +42,7 @@
 ;;   - comics (CBZ, CBR) in `readq-comic-mode', one page at a time
 ;;   - Org, Markdown and plain text files, in whatever mode they open
 ;;   - HTML files, read in eww
+;;   - Info manuals, node by node (`readq-add-info-manual')
 ;;
 ;; Quick start:
 ;;
@@ -506,6 +507,7 @@ Shows a report, with what to do about each problem."
     (define-key map "[" #'readq-previous-mark)
     (define-key map "N" #'readq-missing-marks)
     (define-key map "w" #'readq-pen)
+    (define-key map "." #'readq-toggle-marks)
     (define-key map "Q" #'readq-draft-cards)
     (define-key map "t" #'readq-exam)
     (define-key map "A" #'readq-add-directory)

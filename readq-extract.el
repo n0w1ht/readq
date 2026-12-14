@@ -27,6 +27,7 @@
 (require 'readq-dashboard)
 
 (defvar nov-documents-index)
+(defvar Info-current-node)
 (defvar readq-figures-directory)
 (defvar readq-review-mode)
 (declare-function readq--extract-pieces "readq-extract-tools")
@@ -117,7 +118,7 @@ web pages), where SECTION is the title of the section, if any."
     (cond ((eq format 'media)
            (if page (format "%s, %s" (readq--get book :title) (readq--format-time page))
              (readq--get book :title)))
-          ((and (readq--point-format-p format) section)
+          ((and (or (readq--point-format-p format) (eq format 'info)) section)
            (format "%s, %s" (readq--get book :title) section))
           ((readq--point-format-p format)
            (if (and page (> page 0))
@@ -125,7 +126,8 @@ web pages), where SECTION is the title of the section, if any."
              (readq--get book :title)))
           (t (format "%s, %s" (readq--get book :title)
                      (cond ((null page) "start")
-                           ((eq format 'epub) (format "ch. %d" (1+ page)))
+                           ((readq--chapter-format-p format)
+                            (format "%s. %d" (readq--chapter-word format) (1+ page)))
                            (t (format "p. %d" page))))))))
 
 (defun readq--slug (string)
@@ -240,6 +242,7 @@ seconds, as in Denote."
     (cond ((null page) nil)
           ((eq format 'media) (readq--figure-place book page))
           ((eq format 'epub) (format "ch%03d" (1+ page)))
+          ((eq format 'info) (format "n%03d" (1+ page)))
           ((readq--point-format-p format) (and (> page 0) (format "s%03d" page)))
           (t (format "p%04d" page)))))
 
@@ -742,6 +745,7 @@ nil leaves `org-image-actual-width' alone."
              (if (> h 0) (format "%dh%02dm%02ds" h m (% s 60))
                (format "%02dm%02ds" m (% s 60)))))
           ((eq format 'epub) (format "ch%d" (1+ page)))
+          ((eq format 'info) (format "n%d" (1+ page)))
           ((readq--point-format-p format) (and (> page 0) (format "s%d" page)))
           (t (format "p%d" page)))))
 
@@ -908,14 +912,17 @@ IMAGE is (:file FILE) or (:data DATA :type TYPE).  Return nil if none."
                     (user-error "Put point on an image (or an image link) first")))
          (pos (car found))
          (nov (derived-mode-p 'nov-mode))
+         (info (derived-mode-p 'Info-mode))
          (point-book (readq--point-format-p (readq--get book :format))))
     (when (and (null (plist-get (cdr found) :file)) (null (plist-get (cdr found) :data)))
       (user-error "This image is not loaded yet"))
     (readq--create-figure book (cdr found)
                           :page (cond (nov nov-documents-index)
+                                      (info (readq--viewer-call :page))
                                       (point-book (readq--section-number pos)))
                           :point pos
-                          :section (and point-book (readq--section-at pos))
+                          :section (cond (info Info-current-node)
+                                         (point-book (readq--section-at pos)))
                           :caption (readq--read-caption)
                           :ask current-prefix-arg)))
 
@@ -1068,7 +1075,7 @@ With a prefix argument (ARG), ask for the priority.  Return the extract."
               (readq--figure-from-pdf))
              ((eq (readq--viewer-get :kind) 'comic) (readq--figure-from-comic))
              ((and (readq--buffer-book)
-                   (or (derived-mode-p 'nov-mode 'eww-mode)
+                   (or (derived-mode-p 'nov-mode 'eww-mode 'Info-mode)
                        (readq--point-format-p (readq--get (readq--buffer-book) :format))))
               (readq--figure-from-text))
              ((readq--media-playing-p) (readq--figure-from-media))
@@ -1225,6 +1232,7 @@ plist (:image :page :point :section) instead, see
                   (and (use-region-p)
                        (list (list :beg (region-beginning) :end (region-end))))))
         (nov (derived-mode-p 'nov-mode))
+        (info (derived-mode-p 'Info-mode))
         (point-book (and readq-book-mode
                          (readq--point-format-p
                           (readq--get (readq--buffer-book) :format)))))
@@ -1239,8 +1247,10 @@ plist (:image :page :point :section) instead, see
                            (list :point beg
                                  :page (cond (nov (or (plist-get sel :chapter)
                                                       nov-documents-index))
+                                             (info (readq--viewer-call :page))
                                              (point-book (readq--section-number beg)))
-                                 :section (and point-book (readq--section-at beg))))))
+                                 :section (cond (info Info-current-node)
+                                                (point-book (readq--section-at beg)))))))
                (readq--selection-pieces sel clean)))
      sels)))
 
@@ -1466,7 +1476,7 @@ Each part's :edges becomes those of its highlight."
 ASK and MODE are as in `readq--extract-parts'."
   (let* ((book (readq--source-book-here))
          ;; nov.el and eww wrap lines; text files keep their lines.
-         (parts (readq--text-parts (if (derived-mode-p 'nov-mode 'eww-mode)
+         (parts (readq--text-parts (if (derived-mode-p 'nov-mode 'eww-mode 'Info-mode)
                                        #'readq--unfill
                                      #'string-trim))))
     (prog1 (readq--extract-parts book parts ask mode)

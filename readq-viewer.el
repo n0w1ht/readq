@@ -49,6 +49,11 @@
 (declare-function image-mode-window-get "image-mode" (prop &optional winprops))
 (declare-function readq--maybe-enable "readq-book")
 (declare-function readq--eww-file "readq-book")
+(declare-function readq--buffer-book "readq-book" (&optional buffer))
+(declare-function Info-find-node "info" (filename nodename &optional no-going-back strict-case))
+(defvar Info-current-file)
+(defvar Info-current-node)
+(defvar Info-suffix-list)
 
 (defvar readq-viewers nil
   "The viewers readq knows, an alist of (NAME . PROPERTIES).
@@ -202,7 +207,108 @@ Return nil if the buffer has no viewer, or the viewer no such function."
               (nov-goto-document page))
             (goto-char (max (point-min) (min (or point (point-min)) (point-max))))
             (when-let* ((win (get-buffer-window (current-buffer) t)))
-              (set-window-point win (point))))))
+              (set-window-point win (point)))))
+  :page (lambda () nov-documents-index))
+
+;; An Info manual is read node by node, its nodes numbered in reading
+;; order like the chapters of an EPUB.  Its buffer can go on to another
+;; manual by a link; readq then leaves your place alone.
+
+(defun readq--info-file ()
+  "Return the file of the Info manual shown here, or nil."
+  (let ((f (bound-and-true-p Info-current-file)))
+    (when (and (stringp f) (file-name-absolute-p f))
+      ;; Info names the file without its suffix: find it on disk.
+      (cl-some (lambda (suffix)
+                 (let ((file (concat f (car suffix))))
+                   (and (file-regular-p file) (eq (readq--format file) 'info) file)))
+               Info-suffix-list))))
+
+(defun readq--read-info-headers (file)
+  "Return the nodes of the Info FILE as (NAME . UP), in reading order.
+A manual split into several files is read from all of them."
+  (let ((dir (file-name-directory file))
+        files headers)
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      ;; A split manual lists its other files after "Indirect:".
+      (if (re-search-forward "^\^_\nIndirect:\n" nil t)
+          (while (looking-at "\\([^:\n]+\\): [0-9]+\n")
+            (let ((name (expand-file-name (match-string 1) dir)))
+              (push (cl-find-if #'file-regular-p
+                                (mapcar (lambda (suffix) (concat name suffix))
+                                        '("" ".gz" ".xz" ".bz2" ".zst" ".lz" ".Z")))
+                    files))
+            (forward-line 1))
+        (push file files)))
+    (dolist (f (nreverse (delq nil files)))
+      (with-temp-buffer
+        (insert-file-contents f)
+        (goto-char (point-min))
+        (while (re-search-forward "^\^_\n\\(.*Node: *\\([^,\t\n]+\\).*\\)$" nil t)
+          (let ((line (match-string 1))
+                (name (string-trim (match-string 2))))
+            (push (cons name (and (string-match "Up: *\\([^,\t\n]+\\)" line)
+                                  (string-trim (match-string 1 line))))
+                  headers)))))
+    (nreverse headers)))
+
+(defvar readq--info-headers-cache (make-hash-table :test #'equal)
+  "The nodes of the Info files read, by file: (MTIME . HEADERS).")
+
+(defun readq--info-headers (file)
+  "Return the nodes of the Info FILE as (NAME . UP), in reading order.
+They are read once, and again when the file changes."
+  (let ((mtime (file-attribute-modification-time (file-attributes file)))
+        (cached (gethash file readq--info-headers-cache)))
+    (if (and cached (equal (car cached) mtime))
+        (cdr cached)
+      (cdr (puthash file (cons mtime (readq--read-info-headers file))
+                    readq--info-headers-cache)))))
+
+(defun readq--info-nodes ()
+  "Return the names of the nodes of the manual shown, in reading order.
+Footnotes and anchors are not nodes."
+  (when-let* ((file (readq--info-file)))
+    (mapcar #'car (readq--info-headers file))))
+
+(defun readq--info-book-shown-p ()
+  "Return non-nil if this Info buffer shows the manual of its book."
+  (when-let* ((book (readq--buffer-book))
+              (file (readq--info-file)))
+    (readq--same-file-p (readq--normalize-file file) (readq--get book :file))))
+
+(defun readq--info-node-index ()
+  "Return the index of the node shown, or nil if it is not of the book."
+  (and (readq--info-book-shown-p)
+       (cl-position Info-current-node (readq--info-nodes) :test #'equal)))
+
+(readq-define-viewer 'info
+  :modes '(Info-mode)
+  :mode-hook 'Info-selection-hook
+  :page-hook 'Info-selection-hook
+  :render-hook 'Info-selection-hook
+  :text t
+  :file #'readq--info-file
+  :position (lambda (win)
+              (when-let* ((page (readq--info-node-index)))
+                (list :page page
+                      :point (if win (window-point win) (point))
+                      :point-max (point-max)
+                      :total (length (readq--info-nodes)))))
+  :goto (lambda (pos)
+          (let ((file (readq--get (readq--buffer-book) :file)))
+            (unless (readq--info-book-shown-p)
+              (Info-find-node file "Top"))
+            (when-let* ((node (nth (or (plist-get pos :page) 0) (readq--info-nodes))))
+              (unless (equal node Info-current-node)
+                (Info-find-node file node)))
+            (goto-char (max (point-min) (min (or (plist-get pos :point) (point-min))
+                                             (point-max))))
+            (when-let* ((win (get-buffer-window (current-buffer) t)))
+              (set-window-point win (point)))))
+  :page #'readq--info-node-index)
 
 (readq-define-viewer 'eww
   :modes '(eww-mode)

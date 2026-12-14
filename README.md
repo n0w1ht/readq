@@ -22,6 +22,7 @@ Each item has a priority from 0 to 100. Important books come back every day, les
 | PDF | pdf-tools, pdf-canvas, doc-view, SumatraPDF on Windows, or Evince on Linux |
 | EPUB | nov.el |
 | Org, Markdown, text, HTML | any mode, and eww |
+| Info manuals | Emacs's Info reader |
 | Comics | CBZ, CBR, CB7 |
 | Audio, video, YouTube | mpv |
 

@@ -354,6 +354,40 @@
       (goto-char (car (readq-htest--range "located between" "lungs")))
       (should (string-prefix-p "located between" (readq--get (readq-extract) :snippet))))))
 
+(ert-deftest readq-htest-toggle-marks ()
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t))
+      (readq-open book)
+      (readq-ftest--run-timers)
+      (readq-htest--select (readq-htest--range "muscular organ" "blood vessels"))
+      (readq-highlight)
+      (readq-htest--select (readq-htest--range "located between" "the lungs,"))
+      (readq-extract)
+      (deactivate-mark)
+      (cl-flet ((looks ()
+                  (mapcar (lambda (o) (list (overlay-get o 'face) (overlay-get o 'after-string)))
+                          (readq--marks))))
+        (should (equal (looks) `((readq-highlight-face nil)
+                                 (readq-extract-face ,readq-extract-icon))))
+        ;; Hidden: no look, but still there to go to.
+        (readq-toggle-marks)
+        (should (equal (looks) '((nil nil) (nil nil))))
+        (goto-char (point-min))
+        (readq-next-mark)
+        (should (looking-at-p "muscular organ"))
+        ;; Drawn again, they stay hidden.
+        (run-hooks 'readq-book-display-hook)
+        (should (equal (looks) '((nil nil) (nil nil))))
+        (readq-toggle-marks)
+        (should (equal (mapcar #'car (looks)) '(readq-highlight-face readq-extract-face)))
+        (should (equal-including-properties
+                 (cadr (cadr (looks)))
+                 (propertize readq-extract-icon 'face 'readq-extract-face)))))))
+
 (ert-deftest readq-htest-passage-end-repeated-tail ()
   ;; The last words may also appear earlier: the end nearest the
   ;; expected length wins.

@@ -68,8 +68,8 @@ It is the face of the first pen in `readq-pens'."
 
 (defun readq--text-cleaner ()
   "Return the function that tidies text selected in this buffer."
-  ;; nov.el and eww wrap lines; text files keep their lines.
-  (if (derived-mode-p 'nov-mode 'eww-mode) #'readq--unfill #'string-trim))
+  ;; nov.el, eww and Info wrap lines; text files keep their lines.
+  (if (derived-mode-p 'nov-mode 'eww-mode 'Info-mode) #'readq--unfill #'string-trim))
 
 (defun readq--highlight-id (taken)
   "Return a new highlight id, none of TAKEN, a list of ids."
@@ -279,20 +279,20 @@ Those not found are kept in `readq--missing-marks'."
   (let (missing)
     (when-let* ((book (readq--buffer-book))
                 (format (readq--get book :format))
-                ((or (eq format 'epub) (readq--point-format-p format))))
+                ((or (readq--chapter-format-p format) (readq--point-format-p format))))
       (dolist (h (readq--get book :highlights))
         (when (and (plist-get h :snippet)
-                   (or (not (eq format 'epub))
-                       (eql (plist-get h :page) nov-documents-index)))
+                   (or (not (readq--chapter-format-p format))
+                       (eql (plist-get h :page) (readq--viewer-call :page))))
           (if-let* ((m (readq--find-text (plist-get h :snippet) (plist-get h :point))))
               (let ((ov (make-overlay (car m)
                                       (max (cdr m)
                                            (readq--passage-end (car m) h
-                                                               (memq format '(epub html)))))))
+                                                               (memq format '(epub html info)))))))
                 (overlay-put ov 'readq-highlight t)
                 (overlay-put ov 'readq-highlight-id (plist-get h :id))
                 (let ((pen (readq--pen (plist-get h :pen))))
-                  (overlay-put ov 'face (or (plist-get pen :face) 'readq-highlight-face))
+                  (readq--mark-look ov (or (plist-get pen :face) 'readq-highlight-face))
                   (overlay-put ov 'help-echo
                                (concat (when-let* ((help (plist-get pen :help)))
                                          (concat help "\n"))
@@ -432,6 +432,26 @@ and an extract made from a highlight keeps its pen."
         (readq--decorate-extracts)))
       (readq--save))))
 
+;;;;; Hiding highlights
+
+;;;###autoload
+(defun readq-toggle-marks ()
+  "Hide the highlights and extracts of this book, or show them again.
+Hidden, they are still there: \\[readq-next-mark] goes to them, and
+\\[readq-extract] on one makes it an extract.  They stay hidden in
+this buffer until you show them, in other chapters too."
+  (interactive)
+  (unless (readq--buffer-book) (user-error "Not in a book of your queue"))
+  (when (eq (readq--viewer-get :kind) 'pdf)
+    (user-error "A PDF's highlights are part of the file"))
+  (setq readq--marks-hidden (not readq--marks-hidden))
+  (dolist (o (overlays-in (point-min) (point-max)))
+    (when (or (overlay-get o 'readq-highlight) (overlay-get o 'readq-extract))
+      (readq--mark-look o (overlay-get o 'readq-face) (overlay-get o 'readq-icon))))
+  (message (if readq--marks-hidden
+               (substitute-command-keys "Highlights hidden; \\[readq-toggle-marks] shows them")
+             "Highlights shown")))
+
 ;;;;; Going from one highlight to the next
 
 (defcustom readq-mark-show-note t
@@ -491,7 +511,9 @@ unless you changed it.  See `readq-mark-show-note'.  Repeat with
          (ov (or (nth (1- (abs n)) (if (< n 0) behind ahead))
                  (user-error "No more highlights or extracts %s%s"
                              (if (< n 0) "before this" "after this")
-                             (if (derived-mode-p 'nov-mode) " in this chapter" "")))))
+                             (cond ((derived-mode-p 'nov-mode) " in this chapter")
+                                   ((derived-mode-p 'Info-mode) " in this node")
+                                   (t ""))))))
     (goto-char (overlay-start ov))
     (when-let* ((win (get-buffer-window (current-buffer))))
       (set-window-point win (point)))

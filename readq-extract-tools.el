@@ -347,7 +347,7 @@ Used when ITEM is merged away, so its source link keeps working."
         (replace-regexp-in-string
          (concat "\\[\\[readq:" (regexp-quote (readq--get item :id)) "\\]")
          (concat "[[readq:" (readq--get book :id)
-                 (cond ((and (eq format 'epub) page)
+                 (cond ((and (readq--chapter-format-p format) page)
                         (format "::c%d%s" page (if point (format ":%d" point) "")))
                        ((and (readq--point-format-p format) point)
                         (format "::t%d" point))
@@ -1063,6 +1063,20 @@ Nil shows nothing."
   (completing-read prompt (mapcar #'car readq-pens) nil t nil nil
                    (car (remove current (mapcar #'car readq-pens)))))
 
+(defvar-local readq--marks-hidden nil
+  "Non-nil when the highlights and extracts of this buffer are hidden.")
+;; Kept when eww or nov.el draws the buffer again.
+(put 'readq--marks-hidden 'permanent-local t)
+
+(defun readq--mark-look (ov face &optional icon)
+  "Give the highlight or extract OV its FACE and ICON, an after-string.
+They are kept on OV, and shown unless the marks of this buffer are
+hidden; see `readq-toggle-marks'."
+  (overlay-put ov 'readq-face face)
+  (overlay-put ov 'readq-icon icon)
+  (overlay-put ov 'face (unless readq--marks-hidden face))
+  (overlay-put ov 'after-string (unless readq--marks-hidden icon)))
+
 (defun readq--decorate-extracts ()
   "Highlight the passages of this book buffer that you extracted.
 For an EPUB, only those of the current chapter.  PDFs have their own
@@ -1071,7 +1085,7 @@ highlights.  Those not found are kept in `readq--missing-marks'."
   (let (missing)
     (when-let* ((book (and readq-show-extracts-in-epub (readq--buffer-book)))
                 (format (readq--get book :format))
-                ((or (eq format 'epub) (readq--point-format-p format))))
+                ((or (readq--chapter-format-p format) (readq--point-format-p format))))
       (dolist (x (cl-remove-if (lambda (x) (or (readq--get x :parent) (readq--get x :figure)))
                                (readq--extracts-of book t)))
         (let* ((n -1)
@@ -1081,25 +1095,25 @@ highlights.  Those not found are kept in `readq--missing-marks'."
           (dolist (piece pieces)
             (cl-incf n)
             (when (and (plist-get piece :snippet)
-                       (or (not (eq format 'epub))
-                           (eql (plist-get piece :page) nov-documents-index)))
+                       (or (not (readq--chapter-format-p format))
+                           (eql (plist-get piece :page) (readq--viewer-call :page))))
               (if-let* ((m (readq--find-text (plist-get piece :snippet)
                                              (plist-get piece :point))))
                   (let ((ov (make-overlay (car m)
                                           (max (cdr m)
                                                (readq--passage-end
                                                 (car m) piece
-                                                ;; nov.el and eww text was unfilled.
-                                                (memq format '(epub html)))))))
+                                                ;; nov.el, eww and Info text was unfilled.
+                                                (memq format '(epub html info)))))))
                     (overlay-put ov 'readq-extract t)
                     ;; Gone with its text, so the icon isn't left behind.
                     (overlay-put ov 'evaporate t)
                     (overlay-put ov 'readq-extract-id (readq--get x :id))
-                    (overlay-put ov 'face face)
                     ;; The note's icon goes after the last passage.
-                    (when (and readq-extract-icon (= n (1- (length pieces))))
-                      (overlay-put ov 'after-string
-                                   (propertize readq-extract-icon 'face face)))
+                    (readq--mark-look ov face (and readq-extract-icon
+                                                   (= n (1- (length pieces)))
+                                                   (propertize readq-extract-icon
+                                                               'face face)))
                     (overlay-put ov 'help-echo
                                  (concat (when-let* ((help (plist-get pen :help)))
                                            (concat help "\n"))
@@ -1347,7 +1361,7 @@ PATH is an extract id, or a book id followed by ::pPAGE (PDF),
         (org-link-store-props
          :type "readq"
          :link (format "readq:%s::%s" (readq--get book :id)
-                       (cond ((eq format 'epub)
+                       (cond ((readq--chapter-format-p format)
                               (format "c%d:%d" page (plist-get pos :point)))
                              ((readq--point-format-p format)
                               (format "t%d" (plist-get pos :point)))

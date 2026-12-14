@@ -29,6 +29,9 @@
 (defvar nov-documents)
 (defvar nov-documents-index)
 (defvar nov-file-name)
+(declare-function info--manual-names "info" (visited-only))
+(declare-function Info-find-node "info" (filename nodename &optional no-going-back strict-case))
+(declare-function Info-mode "info" ())
 (declare-function readq--estimate-minutes "readq-plan" (item))
 (declare-function readq--session-pace "readq-plan" (item))
 (declare-function readq--read-caption "readq-extract")
@@ -768,6 +771,30 @@ TAGS is a list of tags, see `readq-set-tags'."
 ;;;###autoload
 (defvar readq-media-toc-names)
 
+;;;###autoload
+(defun readq-add-info-manual (manual priority &optional tags)
+  "Add the Info manual MANUAL, such as \"emacs\", to the queue with PRIORITY.
+You read it node by node, as the chapters of an EPUB.  TAGS is a list
+of tags, see `readq-set-tags'.  Return the book."
+  (interactive
+   (list (progn (require 'info)
+                (completing-read "Add Info manual: " (info--manual-names nil) nil t))
+         (readq--read-priority)
+         (and readq-ask-tags (readq--read-tags "Tags (optional): "))))
+  (require 'info)
+  (let (file title)
+    (with-temp-buffer
+      (Info-mode)
+      (Info-find-node manual "Top")
+      (setq file (or (readq--info-file)
+                     (user-error "Cannot find the file of the manual \"%s\"" manual)))
+      ;; The title is the first heading of the Top node.
+      (goto-char (point-min))
+      (setq title (if (re-search-forward "^\\(.+\\)\n[*=]+$" nil t)
+                      (string-trim (match-string-no-properties 1))
+                    manual)))
+    (readq-add-book file priority title tags)))
+
 (defun readq-add-directory (dir priority &optional tags)
   "Add every book under DIR that is not queued yet, all with PRIORITY.
 They all get TAGS, a list of tags."
@@ -1110,9 +1137,15 @@ instead, due or not and beyond the daily limit."
 
 (defun readq--find-book-file (book &optional other-window)
   "Visit the file of BOOK, in OTHER-WINDOW if non-nil.
-Comics open in `readq-comic-mode', other files with `find-file'."
+Comics open in `readq-comic-mode', Info manuals in an Info buffer of
+their own, other files with `find-file'."
   (let ((file (readq--get book :file)))
     (cond ((eq (readq--get book :format) 'comic) (readq-comic-open file other-window))
+          ((eq (readq--get book :format) 'info)
+           (let ((display-buffer-overriding-action
+                  (if other-window '(display-buffer-pop-up-window) display-buffer-overriding-action)))
+             (info file (generate-new-buffer-name
+                         (format "*info %s*" (readq--get book :title))))))
           (other-window (find-file-other-window file))
           (t (find-file file)))))
 
