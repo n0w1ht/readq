@@ -260,6 +260,92 @@ For an EPUB, those of the current chapter.  PDFs have their own."
 
 (add-hook 'readq-book-display-hook #'readq--decorate-highlights)
 
+;;;;; Going from one highlight to the next
+
+(defcustom readq-mark-show-note t
+  "Non-nil means `readq-next-mark' shows the note of an extract it reaches.
+The note is shown beside the book, as with `readq-edit-extract', and
+the cursor stays in the book."
+  :type 'boolean
+  :group 'readq-extracts)
+
+(defun readq--marks ()
+  "Return the highlights and extracts shown in this buffer, in order.
+Each is an overlay; of two starting at the same place, the extract."
+  (let (marks)
+    (dolist (o (sort (cl-remove-if-not (lambda (o) (or (overlay-get o 'readq-extract)
+                                                       (overlay-get o 'readq-highlight)))
+                                       (overlays-in (point-min) (point-max)))
+                     (lambda (a b) (or (< (overlay-start a) (overlay-start b))
+                                       (and (= (overlay-start a) (overlay-start b))
+                                            (overlay-get a 'readq-extract))))))
+      (unless (and marks (= (overlay-start (car marks)) (overlay-start o)))
+        (push o marks)))
+    (nreverse marks)))
+
+(defun readq--mark-description (ov)
+  "Return a line describing the highlight or extract OV."
+  (if-let* ((id (overlay-get ov 'readq-extract-id))
+            (x (readq--book-by-id id)))
+      (format "Extract: %s" (readq--get x :title))
+    (format "Highlight: %s"
+            (truncate-string-to-width
+             (replace-regexp-in-string
+              "[ \t\n]+" " " (buffer-substring-no-properties (overlay-start ov)
+                                                             (overlay-end ov)))
+             70 nil nil "…"))))
+
+;;;###autoload
+(defun readq-next-mark (&optional n)
+  "Go to the next highlight or extract in this book, and show its note.
+With N, go that many; a negative N goes back.  In an EPUB, those of
+the chapter shown.  An extract's note is shown beside the book while
+the cursor stays here; see `readq-mark-show-note'.  Repeat with
+\\<readq-mark-repeat-map>\\[readq-next-mark] and \\[readq-previous-mark] when `repeat-mode' is on."
+  (interactive "p")
+  (setq n (or n 1))
+  (unless (readq--buffer-book) (user-error "Not in a book of your queue"))
+  (when (eq (readq--viewer-get :kind) 'pdf)
+    (user-error "In a PDF, %s lists the highlights"
+                (substitute-command-keys "\\[readq-find-highlight]")))
+  (let* ((marks (or (readq--marks) (user-error "No highlights or extracts here")))
+         (inside (cl-find-if (lambda (o) (and (<= (overlay-start o) (point))
+                                              (< (point) (overlay-end o))))
+                             marks))
+         (from (if inside (overlay-start inside) (point)))
+         (ahead (cl-remove-if-not (lambda (o) (> (overlay-start o) from)) marks))
+         (behind (reverse (cl-remove-if-not (lambda (o) (< (overlay-start o) from)) marks)))
+         (ov (or (nth (1- (abs n)) (if (< n 0) behind ahead))
+                 (user-error "No more highlights or extracts %s%s"
+                             (if (< n 0) "before this" "after this")
+                             (if (derived-mode-p 'nov-mode) " in this chapter" "")))))
+    (goto-char (overlay-start ov))
+    (when-let* ((win (get-buffer-window (current-buffer))))
+      (set-window-point win (point)))
+    (when-let* ((readq-mark-show-note)
+                (id (overlay-get ov 'readq-extract-id))
+                (x (readq--book-by-id id)))
+      (readq--show-extract-note x))
+    (message "%s" (readq--mark-description ov))
+    ov))
+
+;;;###autoload
+(defun readq-previous-mark (&optional n)
+  "Go to the previous highlight or extract in this book.
+With N, go that many back.  Like `readq-next-mark' otherwise."
+  (interactive "p")
+  (readq-next-mark (- (or n 1))))
+
+(defvar readq-mark-repeat-map
+  (let ((map (make-sparse-keymap)))
+    (define-key map "]" #'readq-next-mark)
+    (define-key map "[" #'readq-previous-mark)
+    map)
+  "Keys that repeat `readq-next-mark' and `readq-previous-mark'.")
+
+(put 'readq-next-mark 'repeat-map 'readq-mark-repeat-map)
+(put 'readq-previous-mark 'repeat-map 'readq-mark-repeat-map)
+
 (provide 'readq-highlight)
 
 ;;; readq-highlight.el ends here

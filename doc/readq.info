@@ -504,6 +504,13 @@ tags) come back if you remove them.  Other commands can be added through
    The window is on the right, 40% of the frame wide: see
 ‘readq-edit-extract-side’ and ‘readq-edit-extract-size’.
 
+   To go over what you marked in an EPUB, a text or a web page, use ‘C-c
+r ]’ for the next highlight or extract and ‘C-c r [’ for the one before.
+On an extract, its note opens in that window while the cursor stays in
+the book; the next extract takes its place.  With ‘repeat-mode’ on, keep
+pressing ‘]’ or ‘[’.  In an EPUB this goes over the chapter shown.  To
+move without opening notes, set ‘readq-mark-show-note’ to nil.
+
 
 File: readq.info,  Node: Where extracts are stored,  Next: Figures,  Prev: Editing an extract beside the book,  Up: Extracts
 
@@ -923,11 +930,15 @@ Command index
                                                                 (line 6)
 * readq-next <1>:                        The daily loop.        (line 6)
 * readq-next <2>:                        When it gets too much. (line 6)
+* readq-next-mark:                       Editing an extract beside the book.
+                                                                (line 6)
 * readq-open:                            The daily loop.        (line 6)
 * readq-open <1>:                        Reviewing extracts.    (line 6)
 * readq-open <2>:                        Keys.                  (line 6)
 * readq-postpone:                        When it gets too much. (line 6)
 * readq-postpone <1>:                    Keys.                  (line 6)
+* readq-previous-mark:                   Editing an extract beside the book.
+                                                                (line 6)
 * readq-priority-down:                   How often things come back.
                                                                 (line 6)
 * readq-priority-up:                     How often things come back.
@@ -1012,6 +1023,8 @@ Option index
                                                                 (line 6)
 * readq-extracts-directory <1>:          Customizing.           (line 6)
 * readq-flashcard-backend:               Customizing.           (line 6)
+* readq-mark-show-note:                  Editing an extract beside the book.
+                                                                (line 6)
 * readq-mode:                            Installing.            (line 6)
 * readq-mode <1>:                        When something goes wrong.
                                                                 (line 6)
@@ -1045,21 +1058,21 @@ Node: Making an extract15065
 Node: Highlight keep or review15674
 Node: Reviewing extracts16547
 Node: Editing an extract beside the book17381
-Node: Where extracts are stored18797
-Node: Silos19784
-Node: Figures20656
-Node: Finding an extract21205
-Node: Cleaning up21624
-Node: Highlights from other PDF viewers22133
-Node: Flashcards22536
-Node: Drafts from a local model23651
-Node: Cards you keep failing24278
-Node: Your data24867
-Node: Customizing26165
-Node: When something goes wrong28123
-Node: Keys29708
-Node: Command index34141
-Node: Option index44545
+Node: Where extracts are stored19246
+Node: Silos20233
+Node: Figures21105
+Node: Finding an extract21654
+Node: Cleaning up22073
+Node: Highlights from other PDF viewers22582
+Node: Flashcards22985
+Node: Drafts from a local model24100
+Node: Cards you keep failing24727
+Node: Your data25316
+Node: Customizing26614
+Node: When something goes wrong28572
+Node: Keys30157
+Node: Command index34590
+Node: Option index45294
 
 End Tag Table
 

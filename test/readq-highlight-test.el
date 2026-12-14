@@ -131,6 +131,69 @@
         (readq-extract)
         (should (equal (readq-htest--highlights) (list range)))))))
 
+(defun readq-htest--note-buffers ()
+  "Return the live buffers showing an extract's note beside a book."
+  (cl-remove-if-not (lambda (b) (buffer-local-value 'readq--edit-extract-id b))
+                    (buffer-list)))
+
+(ert-deftest readq-htest-next-mark ()
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t)
+           x1 x2)
+      (ignore book)
+      (readq-open book)
+      (readq-ftest--run-timers)
+      (unwind-protect
+          (save-window-excursion
+            (let ((h (readq-htest--range "muscular organ" "blood vessels")))
+              (readq-htest--select (readq-htest--range "Blood provides" "oxygen"))
+              (setq x1 (readq-extract))
+              (readq-htest--select h)
+              (readq-highlight)
+              (readq-htest--select (readq-htest--range "located between" "the lungs,"))
+              (setq x2 (readq-extract))
+              (deactivate-mark)
+              (let ((book-win (selected-window)))
+                (goto-char (point-min))
+                ;; A highlight: point goes there, no note is shown.
+                (readq-next-mark)
+                (should (= (point) (car h)))
+                (should-not (readq-htest--note-buffers))
+                ;; An extract: its note is shown beside, the book keeps the cursor.
+                (readq-next-mark)
+                (should (looking-at-p "Blood provides"))
+                (should (eq (selected-window) book-win))
+                (let ((notes (readq-htest--note-buffers)))
+                  (should (= (length notes) 1))
+                  (should (equal (buffer-local-value 'readq--edit-extract-id (car notes))
+                                 (readq--get x1 :id)))
+                  (should (get-buffer-window (car notes))))
+                ;; The next one replaces it, in the same window.
+                (readq-next-mark)
+                (should (looking-at-p "located between"))
+                (let ((notes (readq-htest--note-buffers)))
+                  (should (= (length notes) 1))
+                  (should (equal (buffer-local-value 'readq--edit-extract-id (car notes))
+                                 (readq--get x2 :id))))
+                (should-error (readq-next-mark) :type 'user-error)
+                ;; Back, from inside a passage: the one before it.
+                (forward-char 3)
+                (readq-previous-mark)
+                (should (looking-at-p "Blood provides"))
+                (readq-previous-mark)
+                (should (= (point) (car h)))
+                (should-error (readq-previous-mark) :type 'user-error)
+                ;; Turned off, the note is not shown.
+                (let ((readq-mark-show-note nil))
+                  (mapc #'kill-buffer (readq-htest--note-buffers))
+                  (readq-next-mark)
+                  (should-not (readq-htest--note-buffers))))))
+        (mapc #'kill-buffer (readq-htest--note-buffers))))))
+
 (ert-deftest readq-htest-passage-end-repeated-tail ()
   ;; The last words may also appear earlier: the end nearest the
   ;; expected length wins.

@@ -778,6 +778,15 @@ close.  Editing doesn't review the extract or change its schedule.
 The window's side and size are `readq-edit-extract-side' and
 `readq-edit-extract-size'."
   (interactive (list (readq--extract-here "Edit")))
+  (let ((win (readq--show-extract-note item)))
+    (select-window win)
+    win))
+
+(defun readq--show-extract-note (item)
+  "Show the note of extract ITEM in a window beside its source.
+The window is the one of `readq-edit-extract', but stays unselected.
+A note it showed before is closed, unless it has unsaved changes.
+Return the window."
   (unless (readq--extract-p item) (user-error "Not an extract"))
   (require 'org)
   (let* ((marker (or (readq--extract-marker item)
@@ -799,6 +808,10 @@ The window's side and size are `readq-edit-extract-side' and
                     (goto-char marker)
                     (readq-edit-extract-mode 1)
                     (current-buffer))))
+         (old (cl-find-if (lambda (b) (and (not (eq b buf))
+                                           (buffer-local-value 'readq--edit-extract-id b)
+                                           (get-buffer-window b)))
+                          (buffer-list)))
          (win (display-buffer-in-side-window
                buf `((side . ,readq-edit-extract-side)
                      (slot . 0)
@@ -806,9 +819,11 @@ The window's side and size are `readq-edit-extract-side' and
                            'window-width 'window-height)
                       . ,readq-edit-extract-size)
                      (window-parameters . ((no-delete-other-windows . t)))))))
-    (select-window win)
-    (with-current-buffer buf
-      (goto-char (readq--note-body-start)))
+    ;; The note shown there before is done with, unless you changed it.
+    (when (and old (not (get-buffer-window old t))
+               (not (buffer-modified-p (buffer-base-buffer old))))
+      (kill-buffer old))
+    (set-window-point win (with-current-buffer buf (readq--note-body-start)))
     win))
 
 (defcustom readq-click-opens-extract t
