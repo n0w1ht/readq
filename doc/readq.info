@@ -548,9 +548,10 @@ tags) come back if you remove them.  Other commands can be added through
    To go over what you marked in an EPUB, a text or a web page, use ‘C-c
 r ]’ for the next highlight or extract and ‘C-c r [’ for the one before.
 On an extract, its note opens in that window while the cursor stays in
-the book; the next extract takes its place.  With ‘repeat-mode’ on, keep
-pressing ‘]’ or ‘[’.  In an EPUB this goes over the chapter shown.  To
-move without opening notes, set ‘readq-mark-show-note’ to nil.
+the book; the next extract takes its place, and a highlight closes it
+unless you changed it.  With ‘repeat-mode’ on, keep pressing ‘]’ or ‘[’.
+In an EPUB this goes over the chapter shown.  To move without opening
+notes, set ‘readq-mark-show-note’ to nil.
 
 
 File: readq.info,  Node: Where extracts are stored,  Next: Figures,  Prev: Editing an extract beside the book,  Up: Extracts
@@ -1107,21 +1108,21 @@ Node: Highlight keep or review15711
 Node: Pens16977
 Node: Reviewing extracts18046
 Node: Editing an extract beside the book18880
-Node: Where extracts are stored20745
-Node: Silos21732
-Node: Figures22604
-Node: Finding an extract23153
-Node: Cleaning up23572
-Node: Highlights from other PDF viewers24081
-Node: Flashcards24484
-Node: Drafts from a local model25599
-Node: Cards you keep failing26226
-Node: Your data26815
-Node: Customizing28113
-Node: When something goes wrong30071
-Node: Keys31656
-Node: Command index36089
-Node: Option index47152
+Node: Where extracts are stored20793
+Node: Silos21780
+Node: Figures22652
+Node: Finding an extract23201
+Node: Cleaning up23620
+Node: Highlights from other PDF viewers24129
+Node: Flashcards24532
+Node: Drafts from a local model25647
+Node: Cards you keep failing26274
+Node: Your data26863
+Node: Customizing28161
+Node: When something goes wrong30119
+Node: Keys31704
+Node: Command index36137
+Node: Option index47200
 
 End Tag Table
 

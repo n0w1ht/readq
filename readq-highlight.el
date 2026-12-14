@@ -71,10 +71,19 @@ It is the face of the first pen in `readq-pens'."
   ;; nov.el and eww wrap lines; text files keep their lines.
   (if (derived-mode-p 'nov-mode 'eww-mode) #'readq--unfill #'string-trim))
 
-(defun readq--highlight-record (part n pen)
-  "Return the highlight made of the passage PART, the Nth made just now.
+(defun readq--highlight-id (taken)
+  "Return a new highlight id, none of TAKEN, a list of ids."
+  (let ((stamp (format-time-string "%Y%m%dT%H%M%S"))
+        (n 1))
+    ;; Highlights made in the same second differ by their number.
+    (while (member (format "h%s-%d" stamp n) taken)
+      (cl-incf n))
+    (format "h%s-%d" stamp n)))
+
+(defun readq--highlight-record (part id pen)
+  "Return the highlight made of the passage PART, with ID.
 PEN is the name of the pen it was made with."
-  (append (list :id (format "h%s-%d" (format-time-string "%Y%m%dT%H%M%S") n)
+  (append (list :id id
                 :text (plist-get part :text)
                 :section (plist-get part :section)
                 :date (readq--today)
@@ -112,7 +121,7 @@ highlight at point instead.  Return the highlights made."
            (parts (cl-remove-if (lambda (p) (or (plist-get p :image)
                                                 (string-empty-p (or (plist-get p :text) ""))))
                                 parts))
-           (n 0) made)
+           made)
       (unless parts (user-error "The selection has no text"))
       (when pdf
         (unless (readq--viewer-get :highlight)
@@ -123,7 +132,12 @@ highlight at point instead.  Return the highlights made."
           (readq--viewer-call :highlight parts))
         (readq--viewer-call :clear-selection))
       (dolist (p parts)
-        (push (readq--highlight-record p (cl-incf n) pen) made))
+        (push (readq--highlight-record
+               p (readq--highlight-id
+                  (mapcar (lambda (h) (plist-get h :id))
+                          (append made (readq--get book :highlights))))
+               pen)
+              made))
       (setq made (nreverse made))
       (readq--put book :highlights (append (readq--get book :highlights) made))
       (readq--done-selecting)
@@ -458,7 +472,8 @@ Each is an overlay; of two starting at the same place, the extract."
   "Go to the next highlight or extract in this book, and show its note.
 With N, go that many; a negative N goes back.  In an EPUB, those of
 the chapter shown.  An extract's note is shown beside the book while
-the cursor stays here; see `readq-mark-show-note'.  Repeat with
+the cursor stays here; on a highlight, the note shown is closed,
+unless you changed it.  See `readq-mark-show-note'.  Repeat with
 \\<readq-mark-repeat-map>\\[readq-next-mark] and \\[readq-previous-mark] when `repeat-mode' is on."
   (interactive "p")
   (setq n (or n 1))
@@ -480,10 +495,17 @@ the cursor stays here; see `readq-mark-show-note'.  Repeat with
     (goto-char (overlay-start ov))
     (when-let* ((win (get-buffer-window (current-buffer))))
       (set-window-point win (point)))
-    (when-let* ((readq-mark-show-note)
-                (id (overlay-get ov 'readq-extract-id))
+    (when readq-mark-show-note
+      (if-let* ((id (overlay-get ov 'readq-extract-id))
                 (x (readq--book-by-id id)))
-      (readq--show-extract-note x))
+          (readq--show-extract-note x)
+        ;; A highlight has no note: close the one shown, unless changed.
+        (dolist (b (buffer-list))
+          (when-let* (((buffer-local-value 'readq--edit-extract-id b))
+                      (win (get-buffer-window b))
+                      ((not (buffer-modified-p (buffer-base-buffer b)))))
+            (delete-window win)
+            (kill-buffer b)))))
     (message "%s" (readq--mark-description ov))
     ov))
 

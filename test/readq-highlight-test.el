@@ -184,8 +184,21 @@
                 (forward-char 3)
                 (readq-previous-mark)
                 (should (looking-at-p "Blood provides"))
+                ;; A changed note stays when going on to a highlight.
+                (with-current-buffer (car (readq-htest--note-buffers))
+                  (goto-char (point-max))
+                  (insert "My note.\n"))
                 (readq-previous-mark)
                 (should (= (point) (car h)))
+                (should (get-buffer-window (car (readq-htest--note-buffers))))
+                ;; An unchanged one is closed.
+                (with-current-buffer (buffer-base-buffer (car (readq-htest--note-buffers)))
+                  (set-buffer-modified-p nil))
+                (readq-next-mark)
+                (readq-previous-mark)
+                (should (= (point) (car h)))
+                (should-not (readq-htest--note-buffers))
+                (should (eq (selected-window) book-win))
                 (should-error (readq-previous-mark) :type 'user-error)
                 ;; Turned off, the note is not shown.
                 (let ((readq-mark-show-note nil))
@@ -315,6 +328,31 @@
       (goto-char (car (readq-htest--range "Blood provides" "oxygen")))
       (should (eq (overlay-get (readq-htest--overlay-at 'readq-highlight) 'face)
                   'readq-highlight-face)))))
+
+(ert-deftest readq-htest-highlights-in-one-second ()
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t))
+      (readq-open book)
+      (readq-ftest--run-timers)
+      ;; Two highlights made in the same second are told apart.
+      (cl-letf* ((real (symbol-function 'format-time-string))
+                 ((symbol-function 'format-time-string)
+                  (lambda (fmt &optional _time zone)
+                    (funcall real fmt (encode-time '(0 0 12 14 12 2026)) zone))))
+        (readq-htest--select (readq-htest--range "muscular organ" "blood vessels"))
+        (readq-highlight)
+        (readq-htest--select (readq-htest--range "located between" "the lungs,"))
+        (readq-highlight))
+      (let ((ids (mapcar (lambda (h) (plist-get h :id)) (readq--get book :highlights))))
+        (should (= (length (delete-dups (copy-sequence ids))) 2)))
+      ;; The extract made from the second is the second's.
+      (deactivate-mark)
+      (goto-char (car (readq-htest--range "located between" "lungs")))
+      (should (string-prefix-p "located between" (readq--get (readq-extract) :snippet))))))
 
 (ert-deftest readq-htest-passage-end-repeated-tail ()
   ;; The last words may also appear earlier: the end nearest the

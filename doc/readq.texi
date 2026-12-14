@@ -695,7 +695,8 @@ The window is on the right@comma{} 40% of the frame wide: see
 To go over what you marked in an EPUB@comma{} a text or a web page@comma{} use
 @code{C-c r ]} for the next highlight or extract and @code{C-c r [} for the one
 before.  On an extract@comma{} its note opens in that window while the cursor
-stays in the book; the next extract takes its place.  With
+stays in the book; the next extract takes its place@comma{} and a highlight
+closes it unless you changed it.  With
 @samp{repeat-mode} on@comma{} keep pressing @code{]} or @code{[}.  In an EPUB this goes over
 the chapter shown.  To move without opening notes@comma{} set
 @samp{readq-mark-show-note} to nil.
