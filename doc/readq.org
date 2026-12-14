@@ -339,6 +339,34 @@ passage is now, then choose it with ~C-c r N~ to move it there.
 Without a selection you can remove a highlight, or open an extract's
 note to see what it was.
 
+*** Pens
+#+vindex: readq-extract-icon
+#+vindex: readq-pens
+#+findex: readq-pen
+#+findex: readq-highlight
+#+findex: readq-focus
+Highlights can be made with different pens, as in org-remark.  Select
+a passage and press ~C-c r w~ to choose one:
+
+| green    | a green underline on pale green; ~C-c r H~ uses it        |
+| yellow   | underlined in gold; its extracts are tagged "important"   |
+| red-line | a wavy dark red underline; its extracts are tagged "review" |
+
+On a highlight or an extract, with nothing selected, ~C-c r w~ changes
+its pen.  An extract made from a highlight keeps its pen and takes the
+pen's tags, so ~C-c r /~ on "review" brings up those you marked to
+review.  Extracts have =(*)= after them, telling that they have a note;
+=readq-extract-icon= changes it.
+
+Pens are set in =readq-pens=.  Besides its look and tags, a pen can
+give its extracts a priority, its PDF highlights a color, and its
+passages a line shown under the mouse.  For example, a pen for
+passages that must come back soon:
+
+#+begin_src emacs-lisp
+(add-to-list 'readq-pens '("urgent" :face readq-pen-red-line :priority 5) t)
+#+end_src
+
 ** Reviewing extracts
 #+findex: readq-goto-source
 #+findex: readq-open

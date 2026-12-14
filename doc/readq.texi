@@ -97,6 +97,10 @@ Extracts
 * Cleaning up::
 * Highlights from other PDF viewers::
 
+Highlight@comma{} keep or review
+
+* Pens::
+
 Where extracts are stored
 
 * Silos::
@@ -577,6 +581,45 @@ an EPUB@comma{} the chapter)@comma{} and @code{C-c r N} lists them.  Select wher
 passage is now@comma{} then choose it with @code{C-c r N} to move it there.
 Without a selection you can remove a highlight@comma{} or open an extract's
 note to see what it was.
+
+@menu
+* Pens::
+@end menu
+
+@node Pens
+@subsection Pens
+
+@vindex readq-extract-icon
+@vindex readq-pens
+@findex readq-pen
+@findex readq-highlight
+@findex readq-focus
+Highlights can be made with different pens@comma{} as in org-remark.  Select
+a passage and press @code{C-c r w} to choose one:
+
+@multitable {aaaaaaaa} {aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}
+@item green
+@tab a green underline on pale green; @code{C-c r H} uses it
+@item yellow
+@tab underlined in gold; its extracts are tagged ``important''
+@item red-line
+@tab a wavy dark red underline; its extracts are tagged ``review''
+@end multitable
+
+On a highlight or an extract@comma{} with nothing selected@comma{} @code{C-c r w} changes
+its pen.  An extract made from a highlight keeps its pen and takes the
+pen's tags@comma{} so @code{C-c r /} on ``review'' brings up those you marked to
+review.  Extracts have @samp{(*)} after them@comma{} telling that they have a note;
+@samp{readq-extract-icon} changes it.
+
+Pens are set in @samp{readq-pens}.  Besides its look and tags@comma{} a pen can
+give its extracts a priority@comma{} its PDF highlights a color@comma{} and its
+passages a line shown under the mouse.  For example@comma{} a pen for
+passages that must come back soon:
+
+@lisp
+(add-to-list 'readq-pens '("urgent" :face readq-pen-red-line :priority 5) t)
+@end lisp
 
 @node Reviewing extracts
 @section Reviewing extracts

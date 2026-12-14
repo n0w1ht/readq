@@ -1012,6 +1012,57 @@ in `readq--extract-pieces'.")
                               readq--missing-marks)
                 entries)))
 
+;;;;; Pens
+
+;; A pen is a way of highlighting: its look, and what it says about the
+;; passage (tags, a priority).  The look and the default set are those
+;; of org-remark.
+
+(defface readq-pen-yellow '((t :underline "gold2"))
+  "Face of the yellow pen, for passages that are important."
+  :group 'readq-extracts)
+
+(defface readq-pen-red-line '((t :underline (:color "dark red" :style wave)))
+  "Face of the red-line pen, for passages to review."
+  :group 'readq-extracts)
+
+(defcustom readq-pens
+  '(("green" :face readq-highlight-face)
+    ("yellow" :face readq-pen-yellow :color "#ffd700" :tags ("important"))
+    ("red-line" :face readq-pen-red-line :color "#ff8080" :tags ("review")
+     :help "Review this"))
+  "The pens you highlight with.
+Each is (NAME . PROPERTIES).  PROPERTIES may have:
+
+  :face      the face of its passages in an EPUB, text or web page
+  :color     the color of its highlights in a PDF
+  :tags      tags given to the extracts made with it
+  :priority  the priority of those extracts
+  :help      a line shown on its passages, under the mouse
+
+\\[readq-highlight] uses the first pen, and \\[readq-pen] lets you choose."
+  :type '(alist :key-type (string :tag "Name")
+                :value-type (plist :options ((:face face) (:color color)
+                                             (:tags (repeat string))
+                                             (:priority integer)
+                                             (:help string))))
+  :group 'readq-extracts)
+
+(defcustom readq-extract-icon "(*)"
+  "Text shown after an extract's passage, telling it has a note.
+Nil shows nothing."
+  :type '(choice (const :tag "None" nil) string)
+  :group 'readq-extracts)
+
+(defun readq--pen (name)
+  "Return the properties of the pen called NAME, or nil."
+  (cdr (assoc name readq-pens)))
+
+(defun readq--read-pen (prompt &optional current)
+  "Read the name of a pen with PROMPT; CURRENT is the one in use."
+  (completing-read prompt (mapcar #'car readq-pens) nil t nil nil
+                   (car (remove current (mapcar #'car readq-pens)))))
+
 (defun readq--decorate-extracts ()
   "Highlight the passages of this book buffer that you extracted.
 For an EPUB, only those of the current chapter.  PDFs have their own
@@ -1023,8 +1074,11 @@ highlights.  Those not found are kept in `readq--missing-marks'."
                 ((or (eq format 'epub) (readq--point-format-p format))))
       (dolist (x (cl-remove-if (lambda (x) (or (readq--get x :parent) (readq--get x :figure)))
                                (readq--extracts-of book t)))
-        (let ((n -1))
-          (dolist (piece (readq--extract-pieces x))
+        (let* ((n -1)
+               (pieces (readq--extract-pieces x))
+               (pen (readq--pen (readq--get x :pen)))
+               (face (or (plist-get pen :face) 'readq-extract-face)))
+          (dolist (piece pieces)
             (cl-incf n)
             (when (and (plist-get piece :snippet)
                        (or (not (eq format 'epub))
@@ -1038,10 +1092,18 @@ highlights.  Those not found are kept in `readq--missing-marks'."
                                                 ;; nov.el and eww text was unfilled.
                                                 (memq format '(epub html)))))))
                     (overlay-put ov 'readq-extract t)
+                    ;; Gone with its text, so the icon isn't left behind.
+                    (overlay-put ov 'evaporate t)
                     (overlay-put ov 'readq-extract-id (readq--get x :id))
-                    (overlay-put ov 'face 'readq-extract-face)
+                    (overlay-put ov 'face face)
+                    ;; The note's icon goes after the last passage.
+                    (when (and readq-extract-icon (= n (1- (length pieces))))
+                      (overlay-put ov 'after-string
+                                   (propertize readq-extract-icon 'face face)))
                     (overlay-put ov 'help-echo
-                                 (concat "Extract: " (readq--get x :title)
+                                 (concat (when-let* ((help (plist-get pen :help)))
+                                           (concat help "\n"))
+                                         "Extract: " (readq--get x :title)
                                          (substitute-command-keys
                                           "\n\\[readq-delete-extract] deletes it with its note"))))
                 (push (list :kind 'extract :item x :piece n) missing)))))))

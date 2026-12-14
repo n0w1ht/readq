@@ -465,8 +465,15 @@ Time is measured from opening to closing the document, so this caps
 sessions where you walked away."
   :type 'integer)
 
-(defface readq-extract-face '((t :inherit highlight))
-  "Face for extracted passages in EPUB buffers.")
+;; The look of org-remark's default pen.
+(defface readq-extract-face
+  '((((class color) (min-colors 88) (background light))
+     :underline "#aecf90" :background "#ecf7ed")
+    (((class color) (min-colors 88) (background dark))
+     :underline "#00422a" :background "#1d3c25")
+    (t :inherit highlight))
+  "Face of the passages you extracted in an EPUB, text or web page.
+An extract made with a pen has the pen's face; see `readq-pens'.")
 
 (defgroup readq-flashcards nil
   "Turning extracts into flashcards (org-srs or Anki)."

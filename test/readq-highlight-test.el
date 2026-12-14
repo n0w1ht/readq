@@ -261,6 +261,61 @@
                      "Another passage, rewritten."))
       (should (= (plist-get (cadr (readq--get x :parts)) :point) 70)))))
 
+(defun readq-htest--overlay-at (prop)
+  "Return the overlay with property PROP at point."
+  (cl-find-if (lambda (o) (overlay-get o prop)) (overlays-at (point))))
+
+(ert-deftest readq-htest-pens ()
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t)
+           (readq-pens (append readq-pens
+                               '(("urgent" :face readq-pen-yellow :priority 3)))))
+      (readq-open book)
+      (readq-ftest--run-timers)
+      ;; Highlight with the pen chosen.
+      (readq-htest--select (readq-htest--range "muscular organ" "blood vessels"))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "yellow")))
+        (readq-pen))
+      (let ((h (car (readq--get book :highlights))))
+        (should (equal (plist-get h :pen) "yellow")))
+      (goto-char (car (readq-htest--range "muscular organ" "blood")))
+      (should (eq (overlay-get (readq-htest--overlay-at 'readq-highlight) 'face)
+                  'readq-pen-yellow))
+      ;; Nothing selected: change the pen of the highlight here.
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "red-line")))
+        (readq-pen))
+      (let ((ov (readq-htest--overlay-at 'readq-highlight)))
+        (should (eq (overlay-get ov 'face) 'readq-pen-red-line))
+        (should (string-match-p "Review this" (overlay-get ov 'help-echo))))
+      ;; Its extract keeps the pen and takes its tags, with the notes icon.
+      (let ((x (readq-extract)))
+        (should (equal (readq--get x :pen) "red-line"))
+        (should (member "review" (readq--get x :tags)))
+        (let ((ov (readq-htest--overlay-at 'readq-extract)))
+          (should (eq (overlay-get ov 'face) 'readq-pen-red-line))
+          (should (equal (substring-no-properties (overlay-get ov 'after-string))
+                         readq-extract-icon))
+          (should (eq (get-text-property 0 'face (overlay-get ov 'after-string))
+                      'readq-pen-red-line))
+          ;; The icon goes with the passage's text.
+          (should (overlay-get ov 'evaporate))))
+      ;; A pen's priority goes to its extracts.
+      (readq-htest--select (readq-htest--range "located between" "the lungs,"))
+      (cl-letf (((symbol-function 'completing-read) (lambda (&rest _) "urgent")))
+        (readq-pen))
+      (goto-char (car (readq-htest--range "located between" "lungs")))
+      (should (= (readq--get (readq-extract) :priority) 3))
+      ;; C-c r H uses the first pen; no pen at all looks the same.
+      (readq-htest--select (readq-htest--range "Blood provides" "oxygen"))
+      (readq-highlight)
+      (goto-char (car (readq-htest--range "Blood provides" "oxygen")))
+      (should (eq (overlay-get (readq-htest--overlay-at 'readq-highlight) 'face)
+                  'readq-highlight-face)))))
+
 (ert-deftest readq-htest-passage-end-repeated-tail ()
   ;; The last words may also appear earlier: the end nearest the
   ;; expected length wins.

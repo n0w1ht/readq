@@ -78,6 +78,10 @@ Extracts
 * Cleaning up::
 * Highlights from other PDF viewers::
 
+Highlight, keep or review
+
+* Pens::
+
 Where extracts are stored
 
 * Silos::
@@ -461,6 +465,36 @@ an EPUB, the chapter), and ‘C-c r N’ lists them.  Select where a passage
 is now, then choose it with ‘C-c r N’ to move it there.  Without a
 selection you can remove a highlight, or open an extract's note to see
 what it was.
+
+* Menu:
+
+* Pens::
+
+
+File: readq.info,  Node: Pens,  Up: Highlight keep or review
+
+4.2.1 Pens
+----------
+
+Highlights can be made with different pens, as in org-remark.  Select a
+passage and press ‘C-c r w’ to choose one:
+
+green      a green underline on pale green; ‘C-c r H’ uses it
+yellow     underlined in gold; its extracts are tagged "important"
+red-line   a wavy dark red underline; its extracts are tagged "review"
+
+   On a highlight or an extract, with nothing selected, ‘C-c r w’
+changes its pen.  An extract made from a highlight keeps its pen and
+takes the pen's tags, so ‘C-c r /’ on "review" brings up those you
+marked to review.  Extracts have ‘(*)’ after them, telling that they
+have a note; ‘readq-extract-icon’ changes it.
+
+   Pens are set in ‘readq-pens’.  Besides its look and tags, a pen can
+give its extracts a priority, its PDF highlights a color, and its
+passages a line shown under the mouse.  For example, a pen for passages
+that must come back soon:
+
+     (add-to-list 'readq-pens '("urgent" :face readq-pen-red-line :priority 5) t)
 
 
 File: readq.info,  Node: Reviewing extracts,  Next: Editing an extract beside the book,  Prev: Highlight keep or review,  Up: Extracts
@@ -912,12 +946,14 @@ Command index
 * readq-finish-session:                  The daily loop.        (line 6)
 * readq-finish-session <1>:              Keys.                  (line 6)
 * readq-focus:                           Deadlines and exams.   (line 6)
-* readq-focus <1>:                       Keys.                  (line 6)
+* readq-focus <1>:                       Pens.                  (line 6)
+* readq-focus <2>:                       Keys.                  (line 6)
 * readq-goto-source:                     Reviewing extracts.    (line 6)
 * readq-goto-source <1>:                 Keys.                  (line 6)
 * readq-highlight:                       Highlight keep or review.
                                                                 (line 6)
-* readq-highlight <1>:                   Keys.                  (line 6)
+* readq-highlight <1>:                   Pens.                  (line 6)
+* readq-highlight <2>:                   Keys.                  (line 6)
 * readq-import-all-highlights:           Highlights from other PDF viewers.
                                                                 (line 6)
 * readq-import-all-highlights <1>:       Keys.                  (line 6)
@@ -944,6 +980,7 @@ Command index
 * readq-open:                            The daily loop.        (line 6)
 * readq-open <1>:                        Reviewing extracts.    (line 6)
 * readq-open <2>:                        Keys.                  (line 6)
+* readq-pen:                             Pens.                  (line 6)
 * readq-postpone:                        When it gets too much. (line 6)
 * readq-postpone <1>:                    Keys.                  (line 6)
 * readq-previous-mark:                   Editing an extract beside the book.
@@ -1028,6 +1065,7 @@ Option index
 * readq-edit-extract-size:               Editing an extract beside the book.
                                                                 (line 6)
 * readq-extract-add-highlight:           Customizing.           (line 6)
+* readq-extract-icon:                    Pens.                  (line 6)
 * readq-extracts-directory:              Where extracts are stored.
                                                                 (line 6)
 * readq-extracts-directory <1>:          Customizing.           (line 6)
@@ -1039,6 +1077,7 @@ Option index
                                                                 (line 6)
 * readq-mpv-program:                     When something goes wrong.
                                                                 (line 6)
+* readq-pens:                            Pens.                  (line 6)
 * readq-silos:                           Silos.                 (line 6)
 * readq-silos <1>:                       Customizing.           (line 6)
 
@@ -1046,42 +1085,43 @@ Option index
 
 Tag Table:
 Node: Top230
-Node: Getting started2113
-Node: Installing2318
-Node: Checking your setup3610
-Node: Your first ten minutes4350
-Node: Reading every day5103
-Node: The daily loop5366
-Node: How often things come back6233
-Node: When it gets too much6897
-Node: Deadlines and exams7769
-Node: The dashboard9388
-Node: Books10563
-Node: What readq can read10810
-Node: One chapter at a time11848
-Node: PDFs in SumatraPDF or Evince12547
-Node: Lectures and videos13580
-Node: Listening with Kokoro14252
-Node: Extracts14694
-Node: Making an extract15065
-Node: Highlight keep or review15674
-Node: Reviewing extracts16921
-Node: Editing an extract beside the book17755
-Node: Where extracts are stored19620
-Node: Silos20607
-Node: Figures21479
-Node: Finding an extract22028
-Node: Cleaning up22447
-Node: Highlights from other PDF viewers22956
-Node: Flashcards23359
-Node: Drafts from a local model24474
-Node: Cards you keep failing25101
-Node: Your data25690
-Node: Customizing26988
-Node: When something goes wrong28946
-Node: Keys30531
-Node: Command index34964
-Node: Option index45808
+Node: Getting started2150
+Node: Installing2355
+Node: Checking your setup3647
+Node: Your first ten minutes4387
+Node: Reading every day5140
+Node: The daily loop5403
+Node: How often things come back6270
+Node: When it gets too much6934
+Node: Deadlines and exams7806
+Node: The dashboard9425
+Node: Books10600
+Node: What readq can read10847
+Node: One chapter at a time11885
+Node: PDFs in SumatraPDF or Evince12584
+Node: Lectures and videos13617
+Node: Listening with Kokoro14289
+Node: Extracts14731
+Node: Making an extract15102
+Node: Highlight keep or review15711
+Node: Pens16977
+Node: Reviewing extracts18046
+Node: Editing an extract beside the book18880
+Node: Where extracts are stored20745
+Node: Silos21732
+Node: Figures22604
+Node: Finding an extract23153
+Node: Cleaning up23572
+Node: Highlights from other PDF viewers24081
+Node: Flashcards24484
+Node: Drafts from a local model25599
+Node: Cards you keep failing26226
+Node: Your data26815
+Node: Customizing28113
+Node: When something goes wrong30071
+Node: Keys31656
+Node: Command index36089
+Node: Option index47152
 
 End Tag Table
 
