@@ -304,8 +304,10 @@ With [[https://github.com/n0w1ht/magyarq][magyarq]] installed, its transcripts c
 - ~M-x readq-add-magyarq~ adds one; the transcript you are in is
   offered first.
 - ~C-c r n~ opens it at the sentence where you stopped, with all of
-  magyarq's keys.  Moving on, or killing its buffer, saves the time
-  you listened and the place last played, shown as ~12:30 / 25:50~.
+  magyarq's keys.  Moving on, quitting it with ~q~ or killing its
+  buffer saves the time you listened and the furthest place you
+  played, shown as ~12:30 / 25:50~: playing an earlier word again, to
+  check it, doesn't take you back.
 - It is finished when you have played it to its end, as a recording
   is (~readq-media-finish-at-end~).
 

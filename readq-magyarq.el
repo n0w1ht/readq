@@ -32,18 +32,19 @@
 ;; is installed: `readq-add-magyarq' queues a transcript, a folder of
 ;; magyarq's.  It opens in `magyarq-listen-mode' at the sentence where
 ;; you stopped; when you move on, readq keeps the time you listened,
-;; the time last played and how much of the transcript that is.  It is
+;; the furthest time played and how much of the transcript that is.  It is
 ;; finished at its end, as audio is (`readq-media-finish-at-end').
 
 (declare-function magyarq-listen-open "ext:magyarq-listen" (dir &optional start))
-(declare-function magyarq-listen-position "ext:magyarq-listen" (&optional buffer))
+(declare-function magyarq-listen-furthest "ext:magyarq-listen" (&optional buffer))
 (declare-function magyarq-listen-transcript "ext:magyarq-listen" (&optional buffer))
 (declare-function magyarq-listen-library "ext:magyarq-listen" ())
 (declare-function magyarq-listen-info "ext:magyarq-listen" (dir))
 
 (defvar readq--magyarq-session nil
   "The transcript being listened to, or nil.
-A plist (:id ID :buffer BUFFER :started TIME).")
+A plist (:id ID :buffer BUFFER :started TIME :from SECONDS), :from
+being the time it was opened at.")
 
 (defun readq--magyarq-dir-p (file)
   "Return `magyarq' when FILE is the folder of a magyarq transcript."
@@ -104,10 +105,17 @@ the item."
 (defun readq--open-magyarq (item)
   "Open the transcript ITEM where you stopped, and start a session.
 Return t."
-  (when (readq--missing-p item)
+  ;; Not `readq--missing-p' alone: it remembers for a while.
+  (unless (and (not (readq--missing-p item))
+               (readq--magyarq-dir-p (readq--get item :file)))
     (user-error "Missing transcript: %s" (readq--get item :file)))
   (readq--magyarq-load)
   (when readq--magyarq-session (readq--magyarq-finish))
+  ;; Added with `readq-add-book', it doesn't know its length yet.
+  (unless (readq--get item :total)
+    (let ((duration (alist-get 'duration (magyarq-listen-info (readq--get item :file)))))
+      (when (and (numberp duration) (> duration 0))
+        (readq--put item :total (float duration)))))
   (let* ((time (readq--get item :time))
          (start (and time
                      (not (eq (readq--get item :status) 'finished))
@@ -115,15 +123,17 @@ Return t."
                      time))
          (buf (magyarq-listen-open (readq--get item :file) start)))
     (with-current-buffer buf
-      (add-hook 'kill-buffer-hook #'readq--magyarq-killed nil t))
+      (add-hook 'kill-buffer-hook #'readq--magyarq-left nil t)
+      (add-hook 'quit-window-hook #'readq--magyarq-left nil t))
     (setq readq--magyarq-session
-          (list :id (readq--get item :id) :buffer buf :started (float-time)))
+          (list :id (readq--get item :id) :buffer buf :started (float-time)
+                :from (or start 0)))
     (message "Listening to \"%s\" from %s" (readq--get item :title)
              (readq--format-time (or start 0)))
     t))
 
-(defun readq--magyarq-killed ()
-  "Save the session when its transcript's buffer is killed."
+(defun readq--magyarq-left ()
+  "Save the session when you quit its transcript or kill its buffer."
   (when (and readq--magyarq-session
              (eq (plist-get readq--magyarq-session :buffer) (current-buffer)))
     (readq--magyarq-finish)))
@@ -136,7 +146,10 @@ Return the item."
          (buf (plist-get session :buffer)))
     (setq readq--magyarq-session nil)
     (when item
-      (let* ((time (and (buffer-live-p buf) (magyarq-listen-position buf)))
+      ;; The furthest time played, so that playing an earlier word again
+      ;; doesn't take you back; but not before where it was opened.
+      (let* ((furthest (and (buffer-live-p buf) (magyarq-listen-furthest buf)))
+             (time (and furthest (max furthest (plist-get session :from))))
              (from-time (readq--get item :time))
              (from (or (readq--get item :progress) 0))
              (total (readq--get item :total))

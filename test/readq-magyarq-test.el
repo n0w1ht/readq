@@ -22,6 +22,9 @@
 (defvar readq-mqtest--pos nil
   "What the fake `magyarq-listen-position' says was last played.")
 
+(defvar readq-mqtest--furthest nil
+  "What the fake `magyarq-listen-furthest' says; nil means `readq-mqtest--pos'.")
+
 (defun readq-mqtest--transcript (name &optional duration)
   "Make a transcript folder NAME of DURATION seconds (default 100); return it."
   (let ((dir (expand-file-name name readq-test--dir)))
@@ -40,6 +43,7 @@
   `(readq-xtest--with-db
      (let ((readq-mqtest--opened nil)
            (readq-mqtest--pos nil)
+           (readq-mqtest--furthest nil)
            (readq--magyarq-session nil)
            (readq-min-session-seconds 60)
            (readq-media-finish-at-end t))
@@ -53,6 +57,8 @@
                       buf)))
                  ((symbol-function 'magyarq-listen-position)
                   (lambda (&optional _buffer) readq-mqtest--pos))
+                 ((symbol-function 'magyarq-listen-furthest)
+                  (lambda (&optional _buffer) (or readq-mqtest--furthest readq-mqtest--pos)))
                  ((symbol-function 'magyarq-listen-transcript)
                   (lambda (&optional buffer)
                     (buffer-local-value 'readq-mqtest--dir (or buffer (current-buffer)))))
@@ -203,6 +209,62 @@
       (should (= (readq--get a :time) 50.0))
       (should (= (readq--get a :sessions) 1))
       (should (eq (plist-get readq--magyarq-session :id) (readq--get b :id))))))
+
+(ert-deftest readq-mqtest-earlier-word-keeps-place ()
+  "Playing an earlier word doesn't move the place back."
+  (readq-mqtest--with-db
+    (let ((item (readq-mqtest--add "t1")))
+      (readq--put item :time 80.0 :progress 0.8)
+      (readq-mqtest--listen item 120 0.2)
+      (should (= (readq--get item :time) 80.0))
+      (should (= (readq--get item :progress) 0.8)))
+    (let ((item (readq-mqtest--add "t2")))
+      (setq readq-mqtest--furthest 60.0)
+      (readq-mqtest--listen item 120 20.0)
+      (should (= (readq--get item :time) 60.0)))))
+
+(ert-deftest readq-mqtest-finished-starts-again ()
+  "A finished transcript opened again starts from the top."
+  (readq-mqtest--with-db
+    (let ((item (readq-mqtest--add "t1")))
+      (readq--put item :time 99.5 :progress 0.995 :status 'finished)
+      (setq readq-mqtest--furthest nil)
+      (readq-mqtest--listen item 120 10.0)
+      (should (= (readq--get item :time) 10.0))
+      (should (= (readq--get item :progress) 0.1)))))
+
+(ert-deftest readq-mqtest-missing-just-checked ()
+  "A transcript gone since readq last looked doesn't open."
+  (readq-mqtest--with-db
+    (let ((item (readq-mqtest--add "t1"))
+          (readq-file-check-seconds 30))
+      (should-not (readq--missing-p item))
+      (delete-file (expand-file-name "transcript.json" (readq--get item :file)))
+      (should-error (readq-open item) :type 'user-error)
+      (should-not readq-mqtest--opened))))
+
+(ert-deftest readq-mqtest-trailing-slash ()
+  "A folder named with a slash at the end is the same transcript."
+  (readq-mqtest--with-db
+    (let* ((dir (readq-mqtest--transcript "t1"))
+           (item (readq-add-book (file-name-as-directory dir) 30 "T")))
+      (should-not (string-suffix-p "/" (readq--get item :file)))
+      (should-error (readq-add-magyarq dir 30) :type 'user-error)
+      (should-not (readq--get item :total))
+      (readq-open item)
+      (should (= (readq--get item :total) 100.0)))))
+
+(ert-deftest readq-mqtest-quit-window-finishes ()
+  "Leaving the transcript with `quit-window' saves the session."
+  (readq-mqtest--with-db
+    (let ((item (readq-mqtest--add "t1")))
+      (readq-open item)
+      (plist-put readq--magyarq-session :started (- (float-time) 120))
+      (setq readq-mqtest--pos 30.0)
+      (with-current-buffer (plist-get readq--magyarq-session :buffer)
+        (run-hooks 'quit-window-hook))
+      (should-not readq--magyarq-session)
+      (should (= (readq--get item :time) 30.0)))))
 
 (ert-deftest readq-mqtest-doctor ()
   "The setup check looks for magyarq only when transcripts are queued."

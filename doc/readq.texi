@@ -527,8 +527,10 @@ With @uref{https://github.com/n0w1ht/magyarq, magyarq} installed@comma{} its tra
 offered first.
 @item
 @code{C-c r n} opens it at the sentence where you stopped@comma{} with all of
-magyarq's keys.  Moving on@comma{} or killing its buffer@comma{} saves the time
-you listened and the place last played@comma{} shown as @code{12:30 / 25:50}.
+magyarq's keys.  Moving on@comma{} quitting it with @code{q} or killing its
+buffer saves the time you listened and the furthest place you
+played@comma{} shown as @code{12:30 / 25:50}: playing an earlier word again@comma{} to
+check it@comma{} doesn't take you back.
 @item
 It is finished when you have played it to its end@comma{} as a recording
 is (@code{readq-media-finish-at-end}).

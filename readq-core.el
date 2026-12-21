@@ -1166,7 +1166,8 @@ restore can be undone."
   "Return the canonical name used to identify FILE.  URLs are kept as is."
   (if (readq--url-p file)
       file
-    (abbreviate-file-name (file-truename (expand-file-name file)))))
+    ;; A folder is the same with or without a slash at the end.
+    (abbreviate-file-name (directory-file-name (file-truename (expand-file-name file))))))
 
 ;;;;; The store
 
