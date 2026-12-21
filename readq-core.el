@@ -587,6 +587,12 @@ Extracts are marked in the text from here.")
 What is open outside book buffers (mpv, extracts in review) ends its
 session here.")
 
+(defvar readq-format-functions nil
+  "Functions that name the format of files readq doesn't know by name.
+Each is called with a file name and returns its format, a symbol, or
+nil.  The first format returned wins.  A package that teaches readq a
+new kind of item, such as a folder, adds a function here.")
+
 (defvar readq--openers nil
   "How to open the items that are not plain books.
 A list of (DEPTH PREDICATE FUNCTION), sorted by DEPTH.  `readq-open'
@@ -1272,6 +1278,7 @@ File names are compared case-insensitively on Windows."
 URLs are `media': they are played in mpv.  Info files are `info'."
   (cond
    ((readq--url-p file) 'media)
+   ((run-hook-with-args-until-success 'readq-format-functions file))
    ;; Info manuals are often compressed: emacs.info.gz.
    ((string-match-p "\\.info\\(?:\\.[[:alnum:]]+\\)?\\'" file) 'info)
    ((file-name-extension file)
@@ -1498,7 +1505,8 @@ For an extract, return the position of the extract in its source."
                                (readq--section-location book)))
                (_ (format "%s %d%%" (readq--section-location book)
                           (floor (* 100 (or (readq--get book :progress) 0))))))))
-          ((and (eq (readq--get book :format) 'media) (not (readq--extract-p book)))
+          ((and (memq (readq--get book :format) '(media magyarq))
+                (not (readq--extract-p book)))
            (format "%s / %s" (readq--format-time (or (readq--get book :time) 0))
                    (if total (readq--format-time total) "?")))
           ((null page) "-")

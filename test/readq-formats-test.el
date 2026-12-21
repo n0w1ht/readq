@@ -282,5 +282,22 @@ The nephron is the functional unit of the kidney.
     (setq-local eww-data (list :url "https://example.com/page.html"))
     (should-not (readq--eww-file))))
 
+;;;; Formats from other packages
+
+(ert-deftest readq-ftest-format-functions ()
+  "`readq-format-functions' name the format of files readq doesn't know."
+  (let ((readq-format-functions
+         (list (lambda (f) (and (string-suffix-p "/talk" f) 'magyarq)))))
+    (should (eq (readq--format "/tmp/talk") 'magyarq))
+    (should (eq (readq--format "/tmp/a.pdf") 'pdf))
+    (should-not (readq--format "/tmp/other"))))
+
+(ert-deftest readq-ftest-magyarq-position-string ()
+  "A transcript's place is shown as times, as audio's is."
+  (should (equal (readq--position-string
+                  (list :format 'magyarq :time 75.0 :total 1550.21))
+                 "1:15 / 25:50"))
+  (should (equal (readq--position-string (list :format 'magyarq)) "0:00 / ?")))
+
 (provide 'readq-formats-test)
 ;;; readq-formats-test.el ends here
