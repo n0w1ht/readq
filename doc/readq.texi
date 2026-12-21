@@ -83,6 +83,7 @@ Books
 * One chapter at a time::
 * PDFs in SumatraPDF or Evince::
 * Lectures and videos::
+* Hungarian transcripts (magyarq)::
 * Listening with Kokoro::
 
 Extracts
@@ -407,6 +408,7 @@ time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{
 * One chapter at a time::
 * PDFs in SumatraPDF or Evince::
 * Lectures and videos::
+* Hungarian transcripts (magyarq)::
 * Listening with Kokoro::
 @end menu
 
@@ -512,6 +514,24 @@ the frame as a figure.
 Chapters of a recording can be read as sections with @code{C-c r T}.  If
 it has none@comma{} select a chapter list (from a YouTube description@comma{} say)
 in any buffer and press @code{C-c r M}.
+@end itemize
+
+@node Hungarian transcripts (magyarq)
+@section Hungarian transcripts (magyarq)
+
+With @uref{https://github.com/n0w1ht/magyarq, magyarq} installed@comma{} its transcripts can be in your queue:
+
+@itemize
+@item
+@code{M-x readq-add-magyarq} adds one; the transcript you are in is
+offered first.
+@item
+@code{C-c r n} opens it at the sentence where you stopped@comma{} with all of
+magyarq's keys.  Moving on@comma{} or killing its buffer@comma{} saves the time
+you listened and the place last played@comma{} shown as @code{12:30 / 25:50}.
+@item
+It is finished when you have played it to its end@comma{} as a recording
+is (@code{readq-media-finish-at-end}).
 @end itemize
 
 @node Listening with Kokoro

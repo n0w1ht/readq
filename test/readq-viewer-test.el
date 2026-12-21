@@ -160,9 +160,10 @@
 (ert-deftest readq-vtest-openers-and-finishers-are-registered ()
   (should (equal (mapcar #'caddr readq--openers)
                  '(readq--open-relearn readq--open-extract readq--open-media
-                   readq--open-section)))
+                   readq--open-magyarq readq--open-section)))
   (should (equal (mapcar #'caddr readq--finishers)
-                 '(readq--finish-review readq--finish-external-session readq--media-stop)))
+                 '(readq--finish-review readq--finish-external-session readq--magyarq-finish
+                   readq--media-stop)))
   (let ((readq--finishers nil))
     (should-not (readq--finish-other-session))
     (readq--add-finisher 10 #'always (lambda () nil))

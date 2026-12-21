@@ -64,6 +64,7 @@ Books
 * One chapter at a time::
 * PDFs in SumatraPDF or Evince::
 * Lectures and videos::
+* Hungarian transcripts (magyarq)::
 * Listening with Kokoro::
 
 Extracts
@@ -322,6 +323,7 @@ File: readq.info,  Node: Books,  Next: Extracts,  Prev: Reading every day,  Up: 
 * One chapter at a time::
 * PDFs in SumatraPDF or Evince::
 * Lectures and videos::
+* Hungarian transcripts (magyarq)::
 * Listening with Kokoro::
 
 
@@ -389,7 +391,7 @@ closed the PDF over D-Bus.  A PDF in ‘/tmp’ has no saved page, so readq
 asks you for it.
 
 
-File: readq.info,  Node: Lectures and videos,  Next: Listening with Kokoro,  Prev: PDFs in SumatraPDF or Evince,  Up: Books
+File: readq.info,  Node: Lectures and videos,  Next: Hungarian transcripts (magyarq),  Prev: PDFs in SumatraPDF or Evince,  Up: Books
 
 3.4 Lectures and videos
 =======================
@@ -404,9 +406,26 @@ File: readq.info,  Node: Lectures and videos,  Next: Listening with Kokoro,  Pre
      say) in any buffer and press ‘C-c r M’.
 
 
-File: readq.info,  Node: Listening with Kokoro,  Prev: Lectures and videos,  Up: Books
+File: readq.info,  Node: Hungarian transcripts (magyarq),  Next: Listening with Kokoro,  Prev: Lectures and videos,  Up: Books
 
-3.5 Listening with Kokoro
+3.5 Hungarian transcripts (magyarq)
+===================================
+
+With magyarq (https://github.com/n0w1ht/magyarq) installed, its
+transcripts can be in your queue:
+
+   • ‘M-x readq-add-magyarq’ adds one; the transcript you are in is
+     offered first.
+   • ‘C-c r n’ opens it at the sentence where you stopped, with all of
+     magyarq's keys.  Moving on, or killing its buffer, saves the time
+     you listened and the place last played, shown as ‘12:30 / 25:50’.
+   • It is finished when you have played it to its end, as a recording
+     is (‘readq-media-finish-at-end’).
+
+
+File: readq.info,  Node: Listening with Kokoro,  Prev: Hungarian transcripts (magyarq),  Up: Books
+
+3.6 Listening with Kokoro
 =========================
 
 With kokoro.el installed:
@@ -1104,43 +1123,44 @@ Option index
 
 Tag Table:
 Node: Top230
-Node: Getting started2150
-Node: Installing2355
-Node: Checking your setup3647
-Node: Your first ten minutes4387
-Node: Reading every day5140
-Node: The daily loop5403
-Node: How often things come back6270
-Node: When it gets too much6934
-Node: Deadlines and exams7806
-Node: The dashboard9425
-Node: Books10600
-Node: What readq can read10847
-Node: One chapter at a time12382
-Node: PDFs in SumatraPDF or Evince13222
-Node: Lectures and videos14255
-Node: Listening with Kokoro14927
-Node: Extracts15369
-Node: Making an extract15740
-Node: Highlight keep or review16349
-Node: Pens17615
-Node: Reviewing extracts18916
-Node: Editing an extract beside the book19750
-Node: Where extracts are stored21663
-Node: Silos22650
-Node: Figures23522
-Node: Finding an extract24071
-Node: Cleaning up24490
-Node: Highlights from other PDF viewers24999
-Node: Flashcards25402
-Node: Drafts from a local model26517
-Node: Cards you keep failing27144
-Node: Your data27733
-Node: Customizing29031
-Node: When something goes wrong30989
-Node: Keys32574
-Node: Command index37007
-Node: Option index48216
+Node: Getting started2186
+Node: Installing2391
+Node: Checking your setup3683
+Node: Your first ten minutes4423
+Node: Reading every day5176
+Node: The daily loop5439
+Node: How often things come back6306
+Node: When it gets too much6970
+Node: Deadlines and exams7842
+Node: The dashboard9461
+Node: Books10636
+Node: What readq can read10919
+Node: One chapter at a time12454
+Node: PDFs in SumatraPDF or Evince13294
+Node: Lectures and videos14327
+Node: Hungarian transcripts (magyarq)15009
+Node: Listening with Kokoro15745
+Node: Extracts16199
+Node: Making an extract16570
+Node: Highlight keep or review17179
+Node: Pens18445
+Node: Reviewing extracts19746
+Node: Editing an extract beside the book20580
+Node: Where extracts are stored22493
+Node: Silos23480
+Node: Figures24352
+Node: Finding an extract24901
+Node: Cleaning up25320
+Node: Highlights from other PDF viewers25829
+Node: Flashcards26232
+Node: Drafts from a local model27347
+Node: Cards you keep failing27974
+Node: Your data28563
+Node: Customizing29861
+Node: When something goes wrong31819
+Node: Keys33404
+Node: Command index37837
+Node: Option index49046
 
 End Tag Table
 

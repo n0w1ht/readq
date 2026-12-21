@@ -89,6 +89,7 @@
 (require 'readq-relearn)
 (require 'readq-exam)
 (require 'readq-kokoro)
+(require 'readq-magyarq)
 (require 'readq-pdf-canvas)
 
 (defvar readq-figures-directory)
@@ -167,7 +168,7 @@
   '(readq--doctor-database readq--doctor-files readq--doctor-pdf
                            readq--doctor-epub readq--doctor-comics readq--doctor-sumatra
                            readq--doctor-evince
-                           readq--doctor-media readq--doctor-search readq--doctor-clipboard
+                           readq--doctor-media readq--doctor-magyarq readq--doctor-search readq--doctor-clipboard
                            readq--doctor-cards readq--doctor-icons)
   "Functions that each check one part of readq's setup.
 They are called in order, without arguments, by `readq-doctor', and
@@ -374,6 +375,14 @@ FMT and ARGS, as for `format', say what was found."
             (readq--doctor-add 'ok "yt-dlp" "%s" (abbreviate-file-name ytdl))
           (readq--doctor-add (if urls 'fail 'info) "yt-dlp"
                              "not found; needed for online videos (set `readq-mpv-ytdl-path')"))))))
+
+(defun readq--doctor-magyarq ()
+  "Check magyarq, for transcripts."
+  (if (locate-library "magyarq-listen")
+      (readq--doctor-add 'ok "magyarq" "%s"
+                         (abbreviate-file-name (locate-library "magyarq-listen")))
+    (readq--doctor-add (if (readq--doctor-reads-p 'magyarq) 'fail 'info) "magyarq"
+                       "not found; needed for magyarq transcripts")))
 
 (defun readq--doctor-search ()
   "Check ripgrep."

@@ -59,7 +59,7 @@ readq-extract     creating extracts/figures, Denote notes, silos
 readq-extract-tools  editing, search, merge, import highlights, stale, delete
 readq-cards       ready/cloze/export to org-srs or Anki (via card-export)
 readq-highlight, -draft (gptel card drafts), -relearn (failed cards), -exam,
-readq-kokoro (TTS), -pdf-canvas (viewer example)
+readq-kokoro (TTS), -magyarq (magyarq transcripts), -pdf-canvas (viewer example)
 readq.el          entry point: readq-mode, readq-command-map, readq-doctor, manual
 ```
 

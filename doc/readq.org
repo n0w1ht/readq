@@ -297,6 +297,18 @@ readq asks you for it.
   it has none, select a chapter list (from a YouTube description, say)
   in any buffer and press ~C-c r M~.
 
+** Hungarian transcripts (magyarq)
+
+With [[https://github.com/n0w1ht/magyarq][magyarq]] installed, its transcripts can be in your queue:
+
+- ~M-x readq-add-magyarq~ adds one; the transcript you are in is
+  offered first.
+- ~C-c r n~ opens it at the sentence where you stopped, with all of
+  magyarq's keys.  Moving on, or killing its buffer, saves the time
+  you listened and the place last played, shown as ~12:30 / 25:50~.
+- It is finished when you have played it to its end, as a recording
+  is (~readq-media-finish-at-end~).
+
 ** Listening with Kokoro
 #+findex: readq-read-aloud
 #+findex: readq-save-extracts-audio
