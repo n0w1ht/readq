@@ -385,10 +385,11 @@ that knows its page."
             (readq--source-description book (readq--get origin :page)
                                        (readq--get origin :section)))))
 
-(defun readq--note-front-matter (item time)
+(defun readq--note-front-matter (item time &optional lines)
   "Return the front matter of the note of extract ITEM, made at TIME.
 It is Denote's front matter for Org, then the link to the source and,
-for a sub-extract, the link to the extract it was made from."
+for a sub-extract, the link to the extract it was made from.  LINES, a
+list of (KEY . VALUE), come last."
   (let* ((keywords (readq--note-own-keywords item))
          (parent (and (readq--get item :parent)
                       (readq--book-by-id (readq--get item :parent))))
@@ -403,13 +404,15 @@ for a sub-extract, the link to the extract it was made from."
                 (funcall line "parent" (format "[[denote:%s][%s]]" (readq--get parent :id)
                                                (readq--get parent :title)))
               "")
+            (mapconcat (lambda (x) (funcall line (car x) (cdr x))) lines "")
             "\n")))
 
-(defun readq--note-text (item text comment time &optional body)
+(defun readq--note-text (item text comment time &optional body lines)
   "Return the contents of the new note of extract ITEM, made at TIME.
 TEXT is the extracted passage and COMMENT an optional note.  BODY, if
-given, is the Org text written in place of TEXT's quote."
-  (concat (readq--note-front-matter item time)
+given, is the Org text written in place of TEXT's quote.  LINES are
+more lines of front matter, see `readq--note-front-matter'."
+  (concat (readq--note-front-matter item time lines)
           (if (readq--get item :figure)
               (concat "[[file:" (readq--get item :figure) "]]\n")
             "")
@@ -567,6 +570,11 @@ user.  Return the new extract."
                          (ask (readq--read-priority default))
                          (t default)))
          (text (or text ""))
+         (metadata (delq nil (mapcar (lambda (f) (funcall f book))
+                                     readq-extract-metadata-functions)))
+         (tags (delete-dups
+                (append tags (mapcan (lambda (m) (copy-sequence (plist-get m :tags)))
+                                     metadata))))
          (stamp (readq--new-note-id))
          (item (list :id (car stamp)
                      :format 'extract
@@ -595,7 +603,11 @@ user.  Return the new extract."
                      :color color
                      :sessions 0 :last-read nil :history nil)))
     (when figures (setq item (append item (list :figures figures))))
-    (readq--write-note item (readq--note-text item text comment (cdr stamp) body))
+    (readq--write-note
+     item (readq--note-text item text comment (cdr stamp) body
+                            (mapcan (lambda (m)
+                                      (copy-sequence (plist-get m :front-matter)))
+                                    metadata)))
     (readq--add-item item)
     (readq--save)
     (readq--refresh-dashboard)

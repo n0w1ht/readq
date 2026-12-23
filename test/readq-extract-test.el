@@ -57,6 +57,37 @@
   (sort (copy-sequence (readq--extracts-of book t))
         (lambda (a b) (< (readq--get a :page) (readq--get b :page)))))
 
+;;;; Metadata from other packages
+
+(ert-deftest readq-xtest-extract-metadata ()
+  (readq-xtest--with-db
+    (let* ((file (expand-file-name "paper.txt" readq-test--dir))
+           (asked nil)
+           (readq-extract-metadata-functions
+            (list (lambda (book)
+                    (push (readq--get book :id) asked)
+                    '(:tags ("bib") :front-matter (("reference" . "smith2020"))))
+                  #'ignore)))
+      (with-temp-file file (insert "A passage worth keeping, and more.\n"))
+      (let* ((book (readq-add-book file 10))
+             (item (readq-add-extract "A passage worth keeping" :book book
+                                      :tags '("mine")))
+             (sub (readq-add-extract "worth keeping" :book item)))
+        (should (equal asked (list (readq--get book :id) (readq--get book :id))))
+        (dolist (x (list item sub))
+          (let ((text (readq-xtest--org-text x)))
+            (should (string-match-p "^#\\+reference:  smith2020\n" text))
+            (should (string-match-p "^#\\+filetags:.*:bib:" text))
+            (should (string-match-p "_bib_" (readq--get x :file)))))
+        (should (equal (readq--get item :tags) '("mine" "bib")))
+        ;; Both stay when readq writes the front matter anew.
+        (readq-mark-ready item)
+        (let ((text (readq-xtest--org-text item)))
+          (should (string-match-p "^#\\+reference:  smith2020\n" text))
+          (should (string-match-p "^#\\+filetags:.*:bib:" text)))
+        (should (equal (readq--extract-body item)
+                       "#+begin_quote\nA passage worth keeping\n#+end_quote"))))))
+
 ;;;; Helpers
 
 (ert-deftest readq-xtest-clean-text ()

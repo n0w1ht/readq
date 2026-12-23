@@ -593,6 +593,13 @@ Each is called with a file name and returns its format, a symbol, or
 nil.  The first format returned wins.  A package that teaches readq a
 new kind of item, such as a folder, adds a function here.")
 
+(defvar readq-extract-metadata-functions nil
+  "Functions that say more about a new extract, before its note is written.
+Each is called with the book of the extract and returns nil or a plist:
+:tags, a list of tags for the extract, and :front-matter, a list
+of (KEY . VALUE) strings, each a line \"#+KEY: VALUE\" of the note.  Your
+configuration can tie the extracts of a paper to its citation key so.")
+
 (defvar readq--openers nil
   "How to open the items that are not plain books.
 A list of (DEPTH PREDICATE FUNCTION), sorted by DEPTH.  `readq-open'

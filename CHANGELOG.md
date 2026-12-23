@@ -4,6 +4,7 @@ What changed in readq, newest first. Version numbers follow [semantic versioning
 
 ## Unreleased
 
+- **Other packages can add to an extract's note.** The functions in `readq-extract-metadata-functions` are asked about each new extract's book, and their tags and front matter lines go in the note when it is written, such as a `#+reference:` line with a paper's citation key.
 - **Right-click in the dashboard.** With `context-menu-mode` on (Emacs 28 or later), right-clicking an item offers what you can do with it: open or review it, change its priority and schedule, pause or finish it, its tags, its note, and more for a book. It acts on the item clicked, wherever the cursor is, and shows the key of each entry. Below that, and on an empty line, is what concerns the whole queue: read next, search, add, what is shown, flashcards, workload and stats.
 - **Fixed: overlapping highlights in a PDF were removed together.** Removing a highlight, or deleting an extract, also took out of the PDF any other highlight that covered more than half of the same text. Only the one meant goes now, and only it changes color with `C-c r w`.
 - **Change the pen of a highlight in a PDF.** In pdf-canvas, `C-c r w` (`readq-pen`) with nothing selected now changes the pen of a highlight on the page shown, and its color in the file. It used to refuse. This needs a pdf-canvas with `pdf-canvas-change-color`; pdf-tools still cannot.
