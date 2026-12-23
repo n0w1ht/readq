@@ -167,5 +167,66 @@
       (should (equal (readq--get x :pen) "red"))
       (should (equal (plist-get (car (pdf-canvas-annotations 3)) :color) "#ff0000")))))
 
+(ert-deftest readq-pctest-overlapping-highlights ()
+  "Of highlights that overlap, only the one clicked changes or goes."
+  (skip-unless (and (readq-pctest--available-p)
+                    (fboundp 'pdf-canvas--set-annotation-color)))
+  (readq-pctest--with-book book
+    (let* ((line (progn
+                   (pdf-canvas-add-selection '(:page 2 :ends (0.0 0.0 1.0 1.0) :mode 2))
+                   (let ((a (car (pdf-canvas-annotate 'highlight))))
+                     (pdf-canvas-delete-annotation a)
+                     (car (last (plist-get a :quads))))))
+           (y (/ (+ (nth 1 line) (nth 3 line)) 2.0))
+           (left (nth 0 line))
+           (width (- (nth 2 line) left))
+           (highlight (lambda (from to)
+                        (pdf-canvas-add-selection
+                         (list :page 2 :mode 0 :ends (list (+ left (* from width)) y
+                                                           (+ left (* to width)) y)))
+                        (car (readq-highlight))))
+           (long (funcall highlight 0.0 1.0))
+           (short (funcall highlight 0.0 0.4))
+           (at (lambda (part)
+                 (cl-letf (((symbol-function 'pdf-canvas-posn-place)
+                            (lambda (_) (list 2 (+ left (* part width)) y))))
+                   (readq-mark-at-event '(down-mouse-3 nil)))))
+           (color-of (lambda (h)
+                       (plist-get (cl-find-if
+                                   (lambda (a) (readq--canvas-same-boxes-p a h))
+                                   (pdf-canvas-annotations 2))
+                                  :color)))
+           (readq-pens '(("red" :color "#ff0000"))))
+      (cl-letf (((symbol-function 'readq--canvas-same-boxes-p)
+                 (lambda (a h) (< (abs (- (readq--edges-area (plist-get a :quads))
+                                          (readq--edges-area (plist-get h :edges))))
+                                  1e-4))))
+        ;; Where both are, the short one is meant.
+        (should (equal (plist-get (cdr (funcall at 0.2)) :id) (plist-get short :id)))
+        (should (equal (plist-get (cdr (funcall at 0.8)) :id) (plist-get long :id)))
+        (readq-pen "red" (funcall at 0.2))
+        (should (equal (funcall color-of short) "#ff0000"))
+        (should-not (equal (funcall color-of long) "#ff0000"))
+        (readq-remove-highlight (funcall at 0.8))
+        (should (= (length (pdf-canvas-annotations 2)) 1))
+        (should (funcall color-of short))
+        (should-not (funcall color-of long))
+        (should (equal (mapcar (lambda (h) (plist-get h :id)) (readq--get book :highlights))
+                       (list (plist-get short :id))))))))
+
+(ert-deftest readq-pctest-extract-highlight-clicked ()
+  "A highlight becomes an extract, and its mark in the PDF stays."
+  (skip-unless (readq-pctest--available-p))
+  (readq-pctest--with-book book
+    (pdf-canvas-add-selection '(:page 2 :ends (0.0 0.0 1.0 1.0) :mode 2))
+    (let* ((h (car (readq-highlight nil "yellow")))
+           (x (readq-extract-highlight (cons book h) t)))
+      (should (readq--extract-p x))
+      (should (eq (readq--get x :status) 'finished))
+      (should (equal (readq--get x :pen) "yellow"))
+      (should (member "important" (readq--get x :tags)))
+      (should-not (readq--get book :highlights))
+      (should (= (length (pdf-canvas-annotations 2)) 1)))))
+
 (provide 'readq-canvas-test)
 ;;; readq-canvas-test.el ends here

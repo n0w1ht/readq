@@ -87,25 +87,26 @@ are saved when the caller saves the buffer."
     (error (message "readq: could not save the highlight (%s)"
                     (error-message-string err)))))
 
-(defun readq--canvas-highlight-of-p (annotation piece)
-  "Return non-nil when ANNOTATION of pdf-canvas is the highlight of PIECE.
+(defun readq--canvas-highlight-of (piece)
+  "Return the annotation of pdf-canvas that is the highlight of PIECE, or nil.
 PIECE is a plist with :page and :edges."
-  (readq--highlight-match-p
-   `((page . ,(plist-get annotation :page))
-     (type . ,(plist-get annotation :type))
-     (markup-edges . ,(plist-get annotation :quads))
-     (edges . ,(plist-get annotation :edges)))
-   (plist-get piece :page) (plist-get piece :edges)))
+  (readq--closest-highlight
+   (pdf-canvas-annotations (plist-get piece :page))
+   (plist-get piece :page) (plist-get piece :edges)
+   (lambda (annotation)
+     `((page . ,(plist-get annotation :page))
+       (type . ,(plist-get annotation :type))
+       (markup-edges . ,(plist-get annotation :quads))
+       (edges . ,(plist-get annotation :edges))))))
 
 (defun readq--canvas-delete-highlights (pieces)
   "Delete the highlights at PIECES from this pdf-canvas buffer and save.
 Each piece is a plist with :page and :edges.  Return how many were deleted."
   (let ((deleted 0))
     (dolist (p pieces)
-      (dolist (a (pdf-canvas-annotations (plist-get p :page)))
-        (when (readq--canvas-highlight-of-p a p)
-          (pdf-canvas-delete-annotation a)
-          (setq deleted (1+ deleted)))))
+      (when-let* ((a (readq--canvas-highlight-of p)))
+        (pdf-canvas-delete-annotation a)
+        (setq deleted (1+ deleted))))
     (when (> deleted 0) (pdf-canvas-save))
     deleted))
 
@@ -114,10 +115,9 @@ Each piece is a plist with :page and :edges.  Return how many were deleted."
 Each piece is a plist with :page and :edges.  Return how many changed."
   (let ((changed 0))
     (dolist (p pieces)
-      (dolist (a (pdf-canvas-annotations (plist-get p :page)))
-        (when (readq--canvas-highlight-of-p a p)
-          (pdf-canvas-set-annotation-color a color)
-          (setq changed (1+ changed)))))
+      (when-let* ((a (readq--canvas-highlight-of p)))
+        (pdf-canvas-set-annotation-color a color)
+        (setq changed (1+ changed))))
     (when (> changed 0) (pdf-canvas-save))
     changed))
 

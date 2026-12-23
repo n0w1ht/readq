@@ -518,6 +518,27 @@ The passage is EDGES-LIST on PAGE; ANNOT is an alist from pdf-tools."
                                 edges-list)
           0.5)))
 
+(defun readq--closest-highlight (annots page edges &optional alist)
+  "Return the one of ANNOTS that is the highlight of a passage, or nil.
+The passage is EDGES on PAGE.  Highlights can overlap, so this is the
+one whose area is most like EDGES; of several alike, the last, which
+is on top.  ANNOTS are alists from pdf-tools, or else ALIST is a
+function that makes such an alist of one."
+  (let ((area (readq--edges-area edges))
+        (best nil) (most 0.0))
+    (dolist (annot annots)
+      (let ((a (if alist (funcall alist annot) annot)))
+        (when (readq--highlight-match-p a page edges)
+          (let* ((boxes (or (cdr (assq 'markup-edges a)) (list (cdr (assq 'edges a)))))
+                 (other (readq--edges-area boxes))
+                 (shared (* (readq--edges-overlap boxes edges) (min area other)))
+                 ;; What they share, of all they cover together.
+                 (alike (/ shared (max 1e-12 (- (+ area other) shared)))))
+            ;; Two highlights of one text can differ by a rounding error.
+            (when (>= alike (- most 1e-6))
+              (setq best annot most alike))))))
+    best))
+
 (defun readq--delete-pdf-highlights (item)
   "Delete the highlights of extract ITEM from its PDF.  Return how many.
 With the PDF open in Emacs, they are deleted there and the PDF
@@ -546,11 +567,11 @@ Needs pdf-tools."
               (with-current-buffer buf
                 (require 'pdf-annot)
                 (dolist (p pieces)
-                  (dolist (a (pdf-annot-getannots (plist-get p :page)))
-                    (when (readq--highlight-match-p a (plist-get p :page)
-                                                    (plist-get p :edges))
-                      (pdf-annot-delete a)
-                      (setq deleted (1+ deleted)))))
+                  (when-let* ((a (readq--closest-highlight
+                                  (pdf-annot-getannots (plist-get p :page))
+                                  (plist-get p :page) (plist-get p :edges))))
+                    (pdf-annot-delete a)
+                    (setq deleted (1+ deleted))))
                 (when (> deleted 0) (save-buffer))))
              (t
               ;; epdfinfo keeps documents open: start from the file as it is.
@@ -558,11 +579,11 @@ Needs pdf-tools."
               (unwind-protect
                   (progn
                     (dolist (p pieces)
-                      (dolist (a (pdf-info-getannots (plist-get p :page) file))
-                        (when (readq--highlight-match-p a (plist-get p :page)
-                                                        (plist-get p :edges))
-                          (pdf-info-delannot (cdr (assq 'id a)) file)
-                          (setq deleted (1+ deleted)))))
+                      (when-let* ((a (readq--closest-highlight
+                                      (pdf-info-getannots (plist-get p :page) file)
+                                      (plist-get p :page) (plist-get p :edges))))
+                        (pdf-info-delannot (cdr (assq 'id a)) file)
+                        (setq deleted (1+ deleted))))
                     (when (> deleted 0)
                       (let ((saved (pdf-info-save file)))
                         (copy-file saved file t)
