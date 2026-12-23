@@ -396,5 +396,44 @@
     (should (= (readq--passage-end 1 (list :length 56 :tail "the end of it.") nil) 57))
     (should (= (readq--passage-end 1 (list :length 14 :tail "the end of it.") nil) 15))))
 
+(defun readq-htest--click (pos)
+  "Return a mouse click at POS in the selected window."
+  (list 'down-mouse-3 (list (selected-window) pos '(0 . 0) 0 nil pos '(0 . 0))))
+
+(ert-deftest readq-htest-mark-at-event ()
+  "The highlight or extract clicked can be changed, wherever point is."
+  (readq-ftest--with-db
+    (let* ((file (readq-ftest--write "lib/heart.org"
+                                     (concat "* Heart\n" readq-htest--para1 "\n\n"
+                                             readq-htest--para2 "\n")))
+           (book (readq-add-book file 20))
+           (transient-mark-mode t)
+           (inhibit-message t))
+      (readq-open book)
+      (readq-ftest--run-timers)
+      (readq-htest--select (readq-htest--range "muscular organ" "blood vessels"))
+      (readq-highlight)
+      (readq-htest--select (readq-htest--range "closed fist" "lungs"))
+      (readq-extract)
+      (let ((on-highlight (car (readq-htest--range "muscular" "organ")))
+            (on-extract (car (readq-htest--range "fist" "and"))))
+        (goto-char (point-min))
+        (should-not (readq-mark-at-event (readq-htest--click (point-min))))
+        ;; Something selected elsewhere does not matter.
+        (push-mark 5 t t)
+        (let ((mark (readq-mark-at-event (readq-htest--click on-highlight))))
+          (should (eq (car mark) book))
+          (readq-pen "yellow" mark)
+          (should (= (length (readq--get book :highlights)) 1))
+          (should (equal (plist-get (car (readq--get book :highlights)) :pen) "yellow")))
+        (let ((x (readq-mark-at-event (readq-htest--click on-extract))))
+          (should (readq--extract-p x))
+          (readq-pen "red-line" x)
+          (should (equal (readq--get x :pen) "red-line")))
+        (readq-remove-highlight (readq-mark-at-event (readq-htest--click on-highlight)))
+        (should-not (readq--get book :highlights))
+        (should-not (readq-mark-at-event (readq-htest--click on-highlight)))
+        (should (= (point) (point-min)))))))
+
 (provide 'readq-highlight-test)
 ;;; readq-highlight-test.el ends here

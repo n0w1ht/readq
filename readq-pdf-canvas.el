@@ -41,6 +41,8 @@
 (declare-function pdf-canvas-annotations "ext:pdf-canvas" (page))
 (declare-function pdf-canvas-delete-annotation "ext:pdf-canvas" (&optional annotation))
 (declare-function pdf-canvas-save "ext:pdf-canvas" ())
+(declare-function pdf-canvas-set-annotation-color "ext:pdf-canvas" (annotation color))
+(declare-function pdf-canvas-posn-place "ext:pdf-canvas" (posn))
 
 (defun readq--canvas-figure-region ()
   "Return the area selected for a figure as (PAGE . EDGES-LIST), or nil.
@@ -85,22 +87,39 @@ are saved when the caller saves the buffer."
     (error (message "readq: could not save the highlight (%s)"
                     (error-message-string err)))))
 
+(defun readq--canvas-highlight-of-p (annotation piece)
+  "Return non-nil when ANNOTATION of pdf-canvas is the highlight of PIECE.
+PIECE is a plist with :page and :edges."
+  (readq--highlight-match-p
+   `((page . ,(plist-get annotation :page))
+     (type . ,(plist-get annotation :type))
+     (markup-edges . ,(plist-get annotation :quads))
+     (edges . ,(plist-get annotation :edges)))
+   (plist-get piece :page) (plist-get piece :edges)))
+
 (defun readq--canvas-delete-highlights (pieces)
   "Delete the highlights at PIECES from this pdf-canvas buffer and save.
 Each piece is a plist with :page and :edges.  Return how many were deleted."
   (let ((deleted 0))
     (dolist (p pieces)
       (dolist (a (pdf-canvas-annotations (plist-get p :page)))
-        (when (readq--highlight-match-p
-               `((page . ,(plist-get a :page))
-                 (type . ,(plist-get a :type))
-                 (markup-edges . ,(plist-get a :quads))
-                 (edges . ,(plist-get a :edges)))
-               (plist-get p :page) (plist-get p :edges))
+        (when (readq--canvas-highlight-of-p a p)
           (pdf-canvas-delete-annotation a)
           (setq deleted (1+ deleted)))))
     (when (> deleted 0) (pdf-canvas-save))
     deleted))
+
+(defun readq--canvas-recolor-highlights (pieces color)
+  "Give the highlights at PIECES in this pdf-canvas buffer COLOR, and save.
+Each piece is a plist with :page and :edges.  Return how many changed."
+  (let ((changed 0))
+    (dolist (p pieces)
+      (dolist (a (pdf-canvas-annotations (plist-get p :page)))
+        (when (readq--canvas-highlight-of-p a p)
+          (pdf-canvas-set-annotation-color a color)
+          (setq changed (1+ changed)))))
+    (when (> changed 0) (pdf-canvas-save))
+    changed))
 
 (readq-define-viewer 'pdf-canvas
   :modes '(pdf-canvas-mode)
@@ -120,7 +139,9 @@ Each piece is a plist with :page and :edges.  Return how many were deleted."
   :crop (lambda (_file page edges)
           (pdf-canvas-region-image page edges readq-figure-dpi))
   :highlight #'readq--canvas-highlight-and-save
-  :delete-highlights #'readq--canvas-delete-highlights)
+  :delete-highlights #'readq--canvas-delete-highlights
+  :recolor-highlights #'readq--canvas-recolor-highlights
+  :place (lambda (posn) (pdf-canvas-posn-place posn)))
 
 (provide 'readq-pdf-canvas)
 

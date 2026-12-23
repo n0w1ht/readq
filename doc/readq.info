@@ -516,10 +516,12 @@ yellow     underlined in gold; its extracts are tagged "important"
 red-line   a wavy dark red underline; its extracts are tagged "review"
 
    On a highlight or an extract, with nothing selected, ‘C-c r w’
-changes its pen.  An extract made from a highlight keeps its pen and
-takes the pen's tags, so ‘C-c r /’ on "review" brings up those you
-marked to review.  Extracts have ‘(*)’ after them, telling that they
-have a note; ‘readq-extract-icon’ changes it.
+changes its pen.  In a PDF shown in pdf-canvas it changes a highlight on
+the page shown, and its color in the file.  An extract made from a
+highlight keeps its pen and takes the pen's tags, so ‘C-c r /’ on
+"review" brings up those you marked to review.  Extracts have ‘(*)’
+after them, telling that they have a note; ‘readq-extract-icon’ changes
+it.
 
    To read without them, ‘C-c r .’ hides the highlights and extracts of
 the book you are in; press it again to show them.  Hidden, they are
@@ -1146,23 +1148,23 @@ Node: Extracts16308
 Node: Making an extract16679
 Node: Highlight keep or review17288
 Node: Pens18554
-Node: Reviewing extracts19855
-Node: Editing an extract beside the book20689
-Node: Where extracts are stored22602
-Node: Silos23589
-Node: Figures24461
-Node: Finding an extract25010
-Node: Cleaning up25429
-Node: Highlights from other PDF viewers25938
-Node: Flashcards26341
-Node: Drafts from a local model27456
-Node: Cards you keep failing28083
-Node: Your data28672
-Node: Customizing29970
-Node: When something goes wrong31928
-Node: Keys33513
-Node: Command index37946
-Node: Option index49155
+Node: Reviewing extracts19954
+Node: Editing an extract beside the book20788
+Node: Where extracts are stored22701
+Node: Silos23688
+Node: Figures24560
+Node: Finding an extract25109
+Node: Cleaning up25528
+Node: Highlights from other PDF viewers26037
+Node: Flashcards26440
+Node: Drafts from a local model27555
+Node: Cards you keep failing28182
+Node: Your data28771
+Node: Customizing30069
+Node: When something goes wrong32027
+Node: Keys33612
+Node: Command index38045
+Node: Option index49254
 
 End Tag Table
 

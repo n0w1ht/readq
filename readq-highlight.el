@@ -71,6 +71,12 @@ It is the face of the first pen in `readq-pens'."
   ;; nov.el, eww and Info wrap lines; text files keep their lines.
   (if (derived-mode-p 'nov-mode 'eww-mode 'Info-mode) #'readq--unfill #'string-trim))
 
+(defun readq--pen-color (pen)
+  "Return the color in a PDF of the pen called PEN."
+  (or (plist-get (readq--pen pen) :color)
+      readq-highlight-color
+      readq-extract-highlight-color))
+
 (defun readq--highlight-id (taken)
   "Return a new highlight id, none of TAKEN, a list of ids."
   (let ((stamp (format-time-string "%Y%m%dT%H%M%S"))
@@ -126,9 +132,7 @@ highlight at point instead.  Return the highlights made."
       (when pdf
         (unless (readq--viewer-get :highlight)
           (user-error "This PDF viewer cannot save highlights"))
-        (let ((readq-extract-highlight-color (or (plist-get (readq--pen pen) :color)
-                                                 readq-highlight-color
-                                                 readq-extract-highlight-color)))
+        (let ((readq-extract-highlight-color (readq--pen-color pen)))
           (readq--viewer-call :highlight parts))
         (readq--viewer-call :clear-selection))
       (dolist (p parts)
@@ -187,15 +191,47 @@ In a PDF, that is the one on the page shown, or one you choose there."
                           :key (lambda (h) (plist-get h :id)) :test #'equal)))))
       (and h (cons book h)))))
 
+(defun readq-mark-at-event (event)
+  "Return the highlight or extract that the mouse EVENT is on, or nil.
+A highlight is returned as (BOOK . HIGHLIGHT), an extract as the item
+itself, whose car is a keyword.  Give either to `readq-pen', a
+highlight to `readq-remove-highlight' and an extract to
+`readq-delete-extract'.  This is for menus; in a PDF, it needs a
+viewer that tells where a click is, as pdf-canvas does."
+  (when-let* ((book (readq--buffer-book)))
+    (if (eq (readq--viewer-get :kind) 'pdf)
+        (pcase (readq--viewer-call :place (event-start event))
+          (`(,page ,x ,y)
+           (cl-flet ((on-p (passage)
+                       (and (eql (plist-get passage :page) page)
+                            (cl-some (pcase-lambda (`(,left ,top ,right ,bottom))
+                                       (and (<= left x right) (<= top y bottom)))
+                                     (plist-get passage :edges)))))
+             (if-let* ((h (cl-find-if #'on-p (readq--get book :highlights))))
+                 (cons book h)
+               (cl-find-if (lambda (item) (cl-some #'on-p (readq--extract-pieces item)))
+                           (readq--extracts-of (readq--item-book book) t))))))
+      (let ((pos (posn-point (event-start event))))
+        (when (integer-or-marker-p pos)
+          (save-excursion
+            (goto-char pos)
+            (or (readq--highlight-here)
+                (when-let* ((ov (cl-find-if (lambda (o) (overlay-get o 'readq-extract-id))
+                                            (overlays-at pos))))
+                  (readq--book-by-id (overlay-get ov 'readq-extract-id))))))))))
+
 (defun readq--forget-highlight (book h)
   "Take highlight H out of BOOK's list, leaving the book's file alone."
   (readq--put book :highlights (remq h (readq--get book :highlights))))
 
 ;;;###autoload
-(defun readq-remove-highlight ()
-  "Remove the highlight at point; in a PDF, from the file too."
+(defun readq-remove-highlight (&optional highlight)
+  "Remove the highlight at point; in a PDF, from the file too.
+HIGHLIGHT, if given, is the one to remove, as (BOOK . HIGHLIGHT); see
+`readq-mark-at-event'."
   (interactive)
-  (pcase-let ((`(,book . ,h) (or (readq--highlight-here)
+  (pcase-let ((`(,book . ,h) (or highlight
+                                 (readq--highlight-here)
                                  (user-error "No highlight here"))))
     (when (and (eq (readq--get book :format) 'pdf) (plist-get h :edges))
       (readq--delete-pdf-highlights
@@ -401,34 +437,54 @@ EPUB, those of the chapter shown."
 
 ;;;;; Highlighting with a pen
 
+(defun readq--recolor (pieces pen)
+  "Give the highlights at PIECES in this PDF the color of PEN.
+Each piece is a plist with :page and :edges."
+  (when (eql 0 (readq--viewer-call :recolor-highlights
+                                   (cl-remove-if-not (lambda (p) (plist-get p :edges)) pieces)
+                                   (readq--pen-color pen)))
+    (user-error "This highlight is no longer in the PDF")))
+
 ;;;###autoload
-(defun readq-pen (&optional pen)
+(defun readq-pen (&optional pen mark)
   "Highlight the selected text with a pen you choose.
 With nothing selected, change the pen of the highlight or extract at
-point.  PEN is the pen's name; interactively, you choose among
-`readq-pens'.  Extracts made with a pen take its tags and priority,
-and an extract made from a highlight keeps its pen."
+point; in a PDF, of a highlight on the page shown, which takes the
+pen's color in the file.  PEN is the pen's name; interactively, you
+choose among `readq-pens'.  Extracts made with a pen take its tags and
+priority, and an extract made from a highlight keeps its pen.
+
+MARK, if given, is the highlight or extract to change, whatever is
+selected; see `readq-mark-at-event'."
   (interactive)
-  (if (readq--selection-p)
+  (if (and (not mark) (readq--selection-p))
       (readq-highlight nil (or pen (readq--read-pen "Highlight with pen: ")))
-    (let* ((ov (cl-find-if (lambda (o) (or (overlay-get o 'readq-highlight-id)
+    (let* ((pdf (eq (readq--viewer-get :kind) 'pdf))
+           (ov (cl-find-if (lambda (o) (or (overlay-get o 'readq-highlight-id)
                                            (overlay-get o 'readq-extract-id)))
                            (overlays-at (point))))
-           (found (and ov (overlay-get ov 'readq-highlight-id) (readq--highlight-here)))
-           (x (and ov (not found) (readq--book-by-id (overlay-get ov 'readq-extract-id)))))
+           (found (cond (mark (unless (keywordp (car mark)) mark))
+                        ((or pdf (and ov (overlay-get ov 'readq-highlight-id)))
+                         (readq--highlight-here))))
+           (x (cond (mark (unless found mark))
+                    ((and ov (not found))
+                     (readq--book-by-id (overlay-get ov 'readq-extract-id))))))
       (cond
-       ((eq (readq--viewer-get :kind) 'pdf)
-        (user-error "Select the text to highlight; the pen of a PDF highlight stays"))
+       ((and pdf (or found x) (not (readq--viewer-get :recolor-highlights)))
+        (user-error "This PDF viewer cannot change the color of a highlight"))
        ((not (or found x))
         (user-error "Select some text, or go to a highlight or an extract"))
        (found
         (let ((pen (or pen (readq--read-pen "Change to pen: " (plist-get (cdr found) :pen)))))
+          (when pdf (readq--recolor (list (cdr found)) pen))
           (readq--put (car found) :highlights
                       (mapcar (lambda (h) (if (eq h (cdr found)) (plist-put h :pen pen) h))
                               (readq--get (car found) :highlights)))
           (readq--decorate-highlights)))
        (t
-        (readq--put x :pen (or pen (readq--read-pen "Change to pen: " (readq--get x :pen))))
+        (let ((pen (or pen (readq--read-pen "Change to pen: " (readq--get x :pen)))))
+          (when pdf (readq--recolor (readq--extract-pieces x) pen))
+          (readq--put x :pen pen))
         (readq--decorate-extracts)))
       (readq--save))))
 

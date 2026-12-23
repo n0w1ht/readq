@@ -105,6 +105,12 @@ A PDF viewer can also give:
 :delete-highlights  Function of one argument, a list of plists with
                   :page and :edges, that deletes the highlights
                   there and saves the PDF.  Returns how many.
+:recolor-highlights  Function of such a list and a color, that gives
+                  the highlights there that color and saves the PDF.
+                  Returns how many.
+:place            Function of a mouse position, as `event-start'
+                  returns, giving the place there as (PAGE X Y), or
+                  nil when it is not on a page.
 
 Edges are (LEFT TOP RIGHT BOTTOM), relative to the page, from 0 to 1."
   (declare (indent 1))

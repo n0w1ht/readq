@@ -645,7 +645,8 @@ a passage and press @code{C-c r w} to choose one:
 @end multitable
 
 On a highlight or an extract@comma{} with nothing selected@comma{} @code{C-c r w} changes
-its pen.  An extract made from a highlight keeps its pen and takes the
+its pen.  In a PDF shown in pdf-canvas it changes a highlight on the
+page shown@comma{} and its color in the file.  An extract made from a highlight keeps its pen and takes the
 pen's tags@comma{} so @code{C-c r /} on ``review'' brings up those you marked to
 review.  Extracts have @samp{(*)} after them@comma{} telling that they have a note;
 @samp{readq-extract-icon} changes it.
