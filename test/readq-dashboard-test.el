@@ -185,5 +185,113 @@
   (should (eq (lookup-key readq-dashboard-mode-map "H") #'readq-dashboard-toggle-finished))
   (should (eq (lookup-key readq-dashboard-mode-map "l") #'readq-relocate)))
 
+;;; The right-click menu
+
+(defun readq-dbtest--menu (title)
+  "The menu of a right click on the row of TITLE, or below all rows if nil."
+  (set-window-buffer (selected-window) (current-buffer))
+  (let ((pos (if title
+                 (save-excursion (readq-dbtest--line title) (point))
+               (point-max))))
+    (context-menu-map
+     (list 'down-mouse-3 (list (selected-window) pos '(5 . 5) 0 nil pos '(0 . 0))))))
+
+(defun readq-dbtest--choose (title &rest keys)
+  "Choose the entry KEYS lead to in the menu on TITLE."
+  (let ((command (lookup-key (readq-dbtest--menu title) (vconcat keys))))
+    (should (commandp command))
+    (call-interactively command)))
+
+(ert-deftest readq-dbtest-menu-acts-on-the-item-clicked ()
+  (skip-unless (fboundp 'context-menu-map))
+  (readq-xtest--with-db
+    (let* ((a (readq-add-book (readq-test--touch "a.pdf") 20 "Anatomy"))
+           (b (readq-add-book (readq-test--touch "b.pdf") 40 "Botany"))
+           (x (readq--create-extract a "Systole ejects blood." :page 3)))
+      (readq--put x :due (readq--today))
+      (readq)
+      (with-current-buffer "*readq*"
+        (readq-dbtest--line "Anatomy")
+        (readq-dbtest--choose "Botany" 'readq-toggle-pause)
+        (should (eq (readq--get b :status) 'paused))
+        (should (eq (readq--get a :status) 'active))
+        (should (equal (plist-get (nthcdr 4 (assq 'readq-toggle-pause
+                                                  (cdr (readq-dbtest--menu "Botany"))))
+                                  :button)
+                       '(:toggle . t)))
+        (goto-char (point-min))
+        (readq-dbtest--choose "Botany" (intern "Priority (40)") 'readq-priority-up)
+        (should (< (readq--get b :priority) 40))
+        (should (= (readq--get a :priority) 20))
+        (readq-dbtest--choose "Systole" 'readq-mark-ready)
+        (should (eq (readq--get x :status) 'ready))
+        ;; An item that went away while the menu was open.
+        (let ((menu (readq-dbtest--menu "Botany")))
+          (readq--remove-items (list b))
+          (readq--dashboard-print)
+          (should-error (call-interactively (lookup-key menu [readq-toggle-finished]))
+                        :type 'user-error))
+        (kill-buffer)))))
+
+(ert-deftest readq-dbtest-menu-entries ()
+  "Each kind of item has the entries that work on it, and all are commands."
+  (skip-unless (fboundp 'context-menu-map))
+  (readq-xtest--with-db
+    (let* ((a (readq-add-book (readq-test--touch "a.pdf") 20 "Anatomy"))
+           (gone (readq-add-book (readq-test--touch "gone.epub") 30 "Gone"))
+           (x (readq--create-extract a "Systole ejects blood." :page 3))
+           (this (intern "This Book")))
+      (readq--put x :due (readq--today))
+      (delete-file (readq--get gone :file))
+      (readq)
+      (with-current-buffer "*readq*"
+        (cl-labels
+            ((has (title &rest keys)
+               (commandp (lookup-key (readq-dbtest--menu title) (vconcat keys))))
+             (check (map)
+               (map-keymap
+                (lambda (_ item)
+                  (when (and (eq (car-safe item) 'menu-item) (nth 2 item))
+                    (if (keymapp (nth 2 item))
+                        (check (nth 2 item))
+                      (should (commandp (nth 2 item)))
+                      (should (or (symbolp (nth 2 item))
+                                  (plist-get (nthcdr 3 item) :keys))))))
+                map)))
+          (dolist (title '("Anatomy" "Gone" "Systole" nil))
+            (check (readq-dbtest--menu title)))
+          (should (has "Anatomy" this 'readq-import-highlights))
+          (should (has "Anatomy" 'readq-review-subset))
+          (should-not (has "Anatomy" 'readq-edit-extract))
+          (should-not (has "Gone" this 'readq-import-highlights))
+          (should (has "Gone" 'readq-relocate))
+          (should-not (has "Gone" 'readq-dashboard-open))
+          (should (has "Systole" 'readq-edit-extract))
+          (should-not (has "Systole" 'readq-set-deadline))
+          (should-not (has "Systole" 'readq-review-subset))
+          (should-not (has nil 'readq-set-tags))
+          (should (has nil 'readq-next)))
+        (kill-buffer)))))
+
+(ert-deftest readq-dbtest-menu-chapter ()
+  "A chapter row has no schedule: it can be folded and reviewed."
+  (skip-unless (fboundp 'context-menu-map))
+  (readq-xtest--with-db
+    (let* ((file (readq-test--touch "notes.org")))
+      (write-region "* First\nSome words here.\n* Second\nMore.\n" nil file nil 'quiet)
+      (let* ((book (readq-add-book file 20 "Notes"))
+             (x (readq--create-extract book "Some words here." :section "First")))
+        (readq--put x :due (readq--today))
+        (readq)
+        (with-current-buffer "*readq*"
+          (let ((menu (readq-dbtest--menu "First")))
+            (should (lookup-key menu [readq-dashboard-toggle-fold]))
+            (should (lookup-key menu [readq-review-subset]))
+            (should-not (lookup-key menu [readq-set-tags])))
+          (readq-dbtest--choose "First" 'readq-dashboard-toggle-fold)
+          (goto-char (point-min))
+          (should-not (search-forward "Some words" nil t))
+          (kill-buffer))))))
+
 (provide 'readq-dashboard-test)
 ;;; readq-dashboard-test.el ends here

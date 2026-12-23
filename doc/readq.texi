@@ -397,6 +397,10 @@ on the row at point.  A few are its own:
 @tab redraw
 @end multitable
 
+You can also right-click an item@comma{} with @samp{M-x context-menu-mode} on: the
+menu has what you can do with that item@comma{} and below it what concerns
+the whole queue.  Each entry shows its key.
+
 @code{C-c r %} shows reading stats: minutes per day@comma{} streak@comma{} pages@comma{} and
 time by book and tag (@code{w}@comma{} @code{m}@comma{} @code{y} for week@comma{} month@comma{} year).
 

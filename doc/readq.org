@@ -221,6 +221,10 @@ on the row at point.  A few are its own:
 | ~H~           | show or hide finished books                   |
 | ~G~           | redraw                                        |
 
+You can also right-click an item, with =M-x context-menu-mode= on: the
+menu has what you can do with that item, and below it what concerns
+the whole queue.  Each entry shows its key.
+
 ~C-c r %~ shows reading stats: minutes per day, streak, pages, and
 time by book and tag (~w~, ~m~, ~y~ for week, month, year).
 

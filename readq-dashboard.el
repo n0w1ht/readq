@@ -26,6 +26,7 @@
 
 (require 'readq-plan)
 
+(defvar context-menu-functions)         ; Emacs 28
 (declare-function readq-edit-extract "readq-extract-tools")
 (declare-function readq-stale-extracts "readq-extract-tools")
 (declare-function readq-find-extract "readq-extract-tools")
@@ -709,12 +710,16 @@ most important (lowest priority number) first, then upcoming books.
 Sections and extracts are listed under their books, sub-extracts under
 their extracts; TAB shows or hides them, S-TAB all of them.
 
+With `context-menu-mode' on, right-click an item for what you can do
+with it.
+
 \\{readq-dashboard-mode-map}"
   (setq tabulated-list-padding 1
         tabulated-list-entries #'readq--dashboard-entries
         mode-line-process '(:eval readq--dashboard-summary))
   (add-hook 'tabulated-list-revert-hook #'readq--dashboard-setup-columns nil t)
   (add-hook 'window-configuration-change-hook #'readq--dashboard-shown nil t)
+  (setq-local context-menu-functions '(readq-dashboard-context-menu))
   (readq--dashboard-setup-columns))
 
 (defvar readq--dashboard-stale nil
@@ -803,6 +808,136 @@ otherwise the next time it is shown; see `readq-dashboard-lazy'."
   (setq readq-dashboard-show-finished (not readq-dashboard-show-finished))
   (readq--dashboard-print)
   (message "%s finished books" (if readq-dashboard-show-finished "Showing" "Hiding")))
+
+;;;;; The right-click menu
+
+;; For `context-menu-mode'.  The entries run the dashboard's own
+;; commands on the item clicked, and show their keys.
+
+(defun readq--dashboard-menu-add (menu label command &optional function &rest properties)
+  "Add an entry LABEL to MENU that runs COMMAND, and show its key.
+FUNCTION, if non-nil, is run instead.  PROPERTIES are those of a menu
+item, such as :button."
+  (define-key-after menu (vector (or command (intern label)))
+    `(menu-item ,label
+                ,(if function (lambda () (interactive) (funcall function)) command)
+                ,@(when-let* ((key (and command
+                                        (where-is-internal
+                                         command readq-dashboard-mode-map t))))
+                    (list :keys (key-description key)))
+                ,@properties)))
+
+(defun readq--dashboard-menu-submenu (menu label submenu)
+  "Add SUBMENU to MENU as LABEL."
+  (define-key-after menu (vector (intern label)) `(menu-item ,label ,submenu)))
+
+(defun readq--dashboard-menu-line (menu name)
+  "Add a line called NAME to MENU."
+  (define-key-after menu (vector name) '(menu-item "--")))
+
+(defun readq--dashboard-menu-item (menu item)
+  "Add what can be done with ITEM, a row of the dashboard, to MENU."
+  (let* ((id (readq--get item :id))
+         (row (gethash id readq--dashboard-rows))
+         (chapter (readq--chapter-p item))
+         (extract (readq--extract-p item))
+         (book (readq--book-p item))
+         (status (readq--get item :status))
+         (format (readq--get item :format)))
+    (cl-flet* ((add-to (menu label command &rest properties)
+                 (apply #'readq--dashboard-menu-add menu label command
+                        (lambda ()
+                          (readq--dashboard-goto id)
+                          ;; Off its row, the command would ask for an item.
+                          (unless (equal (tabulated-list-get-id) id)
+                            (user-error "This item is no longer listed"))
+                          (call-interactively command))
+                        properties))
+               (add (label command &rest properties)
+                 (apply #'add-to menu label command properties)))
+      (cond (chapter)
+            ((and book (readq--missing-p item))
+             (add "Find Its File…" #'readq-relocate))
+            (t (add (if extract "Review" "Open") #'readq-dashboard-open)))
+      (when extract
+        (add "Edit Note Beside" #'readq-edit-extract)
+        (add "Go to Source" #'readq-goto-source))
+      (when (> (or (plist-get row :kids) 0) 0)
+        (add (if (plist-get row :open) "Hide What Is Under It" "Show What Is Under It")
+             #'readq-dashboard-toggle-fold)
+        (readq--dashboard-menu-add menu "Review All of It Now" #'readq-review-subset
+                                   (lambda () (readq-review-subset item))))
+      (unless chapter
+        (readq--dashboard-menu-line menu 'schedule-line)
+        (let ((priority (make-sparse-keymap)))
+          (add-to priority "More Important" #'readq-priority-up)
+          (add-to priority "Less Important" #'readq-priority-down)
+          (add-to priority "Set…" #'readq-set-priority)
+          (readq--dashboard-menu-submenu
+           menu (format "Priority (%s)" (readq--get item :priority)) priority))
+        (add "Postpone" #'readq-postpone)
+        (add "Read Again in…" #'readq-reschedule)
+        (add "Paused" #'readq-toggle-pause
+             :button `(:toggle . ,(eq status 'paused)))
+        (add "Finished" #'readq-toggle-finished
+             :button `(:toggle . ,(eq status 'finished)))
+        (when extract
+          (add "Ready for a Flashcard" #'readq-mark-ready
+               :button `(:toggle . ,(eq status 'ready))))
+        (readq--dashboard-menu-line menu 'edit-line)
+        (add "Tags…" #'readq-set-tags)
+        (add "Rename…" #'readq-edit-title)
+        (unless extract
+          (add "Deadline…" #'readq-set-deadline))
+        (when book
+          (let ((more (make-sparse-keymap)))
+            (unless (eq format 'comic)
+              (add-to more "Read by Chapter…" #'readq-add-sections))
+            (add-to more "List Its Notes" #'readq-visit-extracts)
+            (add-to more "Folder of Its Notes…" #'readq-set-silo)
+            (when (eq format 'pdf)
+              (add-to more "Import Its Highlights" #'readq-import-highlights))
+            (when (readq--page-format-p format)
+              (add-to more "Read It in…" #'readq-set-viewer))
+            (when (eq format 'media)
+              (add-to more "Table of Contents…" #'readq-set-media-toc))
+            (add-to more "Its File Moved…" #'readq-relocate)
+            (readq--dashboard-menu-submenu menu "This Book" more)))
+        (add (if extract "Delete Extract…" "Remove from Queue…")
+             #'readq-remove-book))
+      (readq--dashboard-menu-line menu 'queue-line))))
+
+(defun readq-dashboard-context-menu (menu click)
+  "Fill MENU with what can be done at CLICK in the dashboard.
+It is for `context-menu-functions'."
+  (let* ((pos (posn-point (event-start click)))
+         (id (and (integerp pos) (tabulated-list-get-id pos)))
+         (item (and id (readq--dashboard-item id)))
+         (add-menu (make-sparse-keymap))
+         (show (make-sparse-keymap))
+         (cards (make-sparse-keymap)))
+    (when item (readq--dashboard-menu-item menu item))
+    (readq--dashboard-menu-add menu "Read Next" #'readq-next)
+    (readq--dashboard-menu-add menu "Search…" #'readq-search)
+    (readq--dashboard-menu-add add-menu "Book…" #'readq-add-book)
+    (readq--dashboard-menu-add add-menu "Folder of Books…" #'readq-add-directory)
+    (readq--dashboard-menu-add add-menu "Video or Audio Online…" #'readq-add-url)
+    (readq--dashboard-menu-submenu menu "Add" add-menu)
+    (readq--dashboard-menu-add show "Extracts" #'readq-dashboard-toggle-extracts nil
+                               :button `(:toggle . ,(and readq-dashboard-show-extracts t)))
+    (readq--dashboard-menu-add show "Finished Books" #'readq-dashboard-toggle-finished nil
+                               :button `(:toggle . ,(and readq-dashboard-show-finished t)))
+    (readq--dashboard-menu-add show "Fold or Unfold All" #'readq-dashboard-toggle-all-folds)
+    (readq--dashboard-menu-add show "Only Some Tags…" #'readq-focus nil
+                               :button `(:toggle . ,(and readq--focus t)))
+    (readq--dashboard-menu-submenu menu "Show" show)
+    (readq--dashboard-menu-add cards "Export Ready Extracts" #'readq-export-cards)
+    (readq--dashboard-menu-add cards "Update in Anki" #'readq-update-anki-cards)
+    (readq--dashboard-menu-submenu menu "Flashcards" cards)
+    (readq--dashboard-menu-add menu "Stale Extracts" #'readq-stale-extracts)
+    (readq--dashboard-menu-add menu "Workload" #'readq-workload)
+    (readq--dashboard-menu-add menu "Stats" #'readq-stats))
+  menu)
 
 ;; The files before this one say that the queue changed; redraw then.
 (add-hook 'readq-queue-changed-hook #'readq--refresh-dashboard)
