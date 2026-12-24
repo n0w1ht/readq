@@ -54,6 +54,18 @@
     (readq--restore-position '(:page 2))
     (should (= (pdf-canvas-current-page) 2))))
 
+(ert-deftest readq-pctest-keeps-place-on-page ()
+  "Restoring a book leaves the PDF alone if it is on the right page already.
+pdf-canvas opens a PDF at the spot on the page it was left at."
+  (skip-unless (readq-pctest--available-p))
+  (readq-pctest--with-book book
+    (pdf-canvas--goto-place '(4 . 0.4))
+    (let ((y pdf-canvas--y))
+      (readq--deferred-restore (current-buffer) '(:page 5))
+      (should (= pdf-canvas--y y))
+      (readq--deferred-restore (current-buffer) '(:page 2))
+      (should (= (pdf-canvas-current-page) 2)))))
+
 (ert-deftest readq-pctest-extract-highlight-and-delete ()
   (skip-unless (readq-pctest--available-p))
   (readq-pctest--with-book book

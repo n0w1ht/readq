@@ -299,16 +299,28 @@ ITEM defaults to what is being read: the open section, or the book."
        ((readq--point-format-p (readq--get (readq--buffer-book) :format))
         (readq--goto-text point (plist-get pos :anchor)))))))
 
+(defun readq--on-page-p (pos)
+  "Return non-nil if this buffer shows the page of POS, and POS has no point.
+Then the viewer may know the place better: pdf-canvas opens a PDF at the
+very spot on the page it was left at, and going to the page would lose it."
+  (and (plist-get pos :page)
+       (not (plist-get pos :point))
+       (readq--viewer-get :goto)
+       (eql (plist-get pos :page) (plist-get (readq--buffer-position) :page))))
+
 (defun readq--deferred-restore (buffer pos)
-  "Restore POS in BUFFER once it has been set up and displayed."
+  "Restore POS in BUFFER once it has been set up and displayed.
+If BUFFER is on that page already, leave it where it is."
   (when (buffer-live-p buffer)
     (let ((win (get-buffer-window buffer t)))
       (with-current-buffer buffer
         (unwind-protect
             (condition-case err
-                (if win
-                    (with-selected-window win (readq--restore-position pos))
-                  (readq--restore-position pos))
+                (cond
+                 ((readq--on-page-p pos))
+                 (win
+                  (with-selected-window win (readq--restore-position pos)))
+                 (t (readq--restore-position pos)))
               (error (message "readq: could not restore position: %s"
                               (error-message-string err))))
           (setq readq--restoring nil)
